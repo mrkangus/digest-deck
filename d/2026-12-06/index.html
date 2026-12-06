@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3f5f9" />
+  <title>Headlines deck</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --bg-glow: #e8eef8;
+      --card: #ffffff;
+      --line: rgba(15, 23, 42, 0.10);
+      --text: #0f172a;
+      --soft: #334155;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --good: #dcfce7;
+      --good-text: #166534;
+      --shadow: 0 14px 40px rgba(15,23,42,0.12);
+      --radius: 26px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-t: env(safe-area-inset-top, 0px);
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow-x: hidden;
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(900px 480px at 50% -8%, var(--bg-glow) 0%, transparent 55%),
+        var(--bg);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: calc(10px + var(--safe-t)) 12px calc(12px + var(--safe-b));
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 4px;
+    }
+    .brand {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .progress-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+    .progress-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .progress-bar {
+      width: 112px; height: 4px; border-radius: 999px;
+      background: rgba(15,23,42,0.08); overflow: hidden;
+    }
+    .progress-bar i {
+      display: block; height: 100%; width: 0%;
+      background: var(--accent);
+      border-radius: 999px; transition: width .2s ease;
+    }
+    .stage {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      /* none: claim horizontal swipes both ways; browser edge-back won't steal them */
+      touch-action: none;
+      user-select: none;
+      overscroll-behavior-x: none;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      height: min(78vh, 680px);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+      will-change: transform;
+    }
+    .card.dragging { transition: none; }
+    .card-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .source-block { min-width: 0; flex: 1; }
+    .source {
+      margin: 0;
+      font-size: clamp(18px, 5vw, 22px);
+      line-height: 1.1;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+    .section-row {
+      margin-top: 4px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .section-line {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .author {
+      flex: 0 1 auto;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 48%;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .digest {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
+      white-space: nowrap;
+    }
+    .headline {
+      margin: 4px 0 0;
+      font-size: clamp(20px, 5.4vw, 26px);
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      font-weight: 750;
+    }
+    .summary {
+      margin: 0;
+      font-size: clamp(15px, 3.8vw, 17px);
+      line-height: 1.5;
+      color: var(--soft);
+      /* vertical scroll only; horizontal stays free for deck swipe */
+      overflow-x: hidden;
+      overflow-y: auto;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+      min-height: 0;
+      padding-right: 2px;
+    }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 5px 9px; border-radius: 8px;
+      background: rgba(15,23,42,0.05); color: var(--muted);
+    }
+    .pill.opinion { background: #fff7ed; color: #c2410c; }
+    .pill.featured { background: var(--accent-soft); color: #1d4ed8; }
+    .pill.selected { background: var(--good); color: var(--good-text); }
+    .open {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 14px; font-weight: 650; padding: 2px 0;
+      color: var(--accent); text-decoration: none;
+    }
+    .actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px;
+    }
+    .actions button {
+      appearance: none; border: 0; cursor: pointer;
+      border-radius: 16px; padding: 14px 12px;
+      font-size: 15px; font-weight: 650; color: var(--text);
+      background: rgba(15,23,42,0.05);
+    }
+    .actions button.good { background: var(--good); color: var(--good-text); }
+    .actions button.good.on { outline: 2px solid #86efac; }
+    .actions button:active { transform: scale(0.98); }
+    .hint {
+      text-align: center; color: var(--muted); font-size: 12px; min-height: 16px;
+      padding: 0 8px;
+    }
+    .dock {
+      display: grid; gap: 8px;
+      padding: 10px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(15,23,42,0.08);
+    }
+    .dock-row { display: flex; gap: 10px; align-items: stretch; }
+    .dock button { flex: 1; padding: 12px 10px; border-radius: 14px; font-size: 14px; font-weight: 650; border: 0; cursor: pointer; }
+    .dock .primary { background: var(--accent); color: #fff; }
+    .dock .ghost {
+      background: rgba(15,23,42,0.06); border: 1px solid var(--line);
+      color: var(--text); flex: 0 0 auto;
+      min-width: 72px; min-height: 56px;
+      padding: 14px 18px;
+      font-size: 28px; line-height: 1;
+      font-weight: 700;
+    }
+    .selected-list { max-height: 64px; overflow: auto; font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+    .selected-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .selected-row .selected-list { flex: 1; min-width: 0; }
+    .selected-row .clear {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 650;
+      border: 0;
+      cursor: pointer;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--soft);
+      white-space: nowrap;
+      min-height: 36px;
+    }
+    .selected-row .clear:active { transform: scale(0.97); }
+    .selected-row .clear:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(28px + var(--safe-b));
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a; color: #fff; border: 1px solid rgba(15,23,42,0.2);
+      padding: 10px 14px; border-radius: 12px; font-size: 13px;
+      max-width: min(90vw, 420px); text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .jump {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 2px;
+    }
+    .jump label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .jump input {
+      width: 52px; appearance: textfield;
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 5px 8px; font-size: 13px; font-weight: 650;
+      font-variant-numeric: tabular-nums; text-align: center;
+      background: #fff; color: var(--text);
+    }
+    .jump input::-webkit-outer-spin-button,
+    .jump input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .jump button {
+      appearance: none; border: 0; cursor: pointer;
+      border-radius: 10px; padding: 5px 10px;
+      font-size: 12px; font-weight: 700;
+      background: var(--accent-soft); color: #1d4ed8;
+    }
+    .jump button:active { transform: scale(0.97); }
+
+    /* Day switcher — compact, mobile-tappable, no swipe steal */
+    .header-left { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .day-row {
+      display: flex; align-items: center; gap: 6px;
+      touch-action: manipulation;
+    }
+    .day-row label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+      flex: 0 0 auto;
+    }
+    #daySelect {
+      appearance: none; -webkit-appearance: none;
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 30px 8px 10px;
+      min-height: 40px; max-width: min(180px, 48vw);
+      font-size: 13px; font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      background-color: #fff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M1.4 1.2L6 5.6l4.6-4.4 1.2 1.3L6 8 0.2 2.5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px 8px;
+      color: var(--text);
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    #daySelect:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+
+    /* Section switcher — full-width row in the top bar (wraps under Days / Go) */
+    header { flex-wrap: wrap; row-gap: 6px; }
+    .section-bar {
+      flex: 1 0 100%; min-width: 0;
+      display: flex; align-items: center; gap: 6px;
+      touch-action: manipulation;
+    }
+    .section-bar label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+      flex: 0 0 auto;
+    }
+    #sectionSelect {
+      appearance: none; -webkit-appearance: none;
+      flex: 1 1 auto; min-width: 0; width: 100%;
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 6px 28px 6px 10px;
+      min-height: 36px;
+      font-size: 13px; font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background-color: #fff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M1.4 1.2L6 5.6l4.6-4.4 1.2 1.3L6 8 0.2 2.5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px 8px;
+      color: var(--text);
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    #sectionSelect:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+
+    /* Card: no section label — author row left-aligned, full width */
+    .section-row { justify-content: flex-start; }
+    .section-row .author { flex: 1 1 auto; min-width: 0; max-width: 100%; text-align: left; }
+
+    /* Globe: author in opinion-tab / meta pill row */
+    .pill.author-pill {
+      text-transform: none;
+      letter-spacing: 0.01em;
+      font-weight: 650;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--soft);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+
+    /* Titles view — compact headline scan, last option in the section dropdown */
+    .titles-pane {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .titles-pane:not([hidden]) { display: block; }
+    body.titles-mode .app {
+      height: 100%;
+      max-height: 100dvh;
+      overflow: hidden;
+    }
+    body.titles-mode #stage { display: none !important; }
+    body.titles-mode .dock .ghost { display: none; }
+    body.titles-mode .dock .primary { flex: 1 1 auto; }
+    @media (min-width: 720px) {
+      body.titles-mode .app { max-width: 680px; }
+    }
+    .titles-h {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 10px 12px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+    }
+    .titles-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      width: 100%;
+      margin: 0;
+      padding: 10px 8px 10px 12px;
+      min-height: 48px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .titles-row:last-child { border-bottom: 0; }
+    .titles-row:active { background: rgba(15, 23, 42, 0.04); }
+    .titles-row.is-selected { background: var(--good); }
+    .titles-row:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: -2px; }
+    .titles-mark {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border-radius: 999px;
+      border: 2px solid rgba(15, 23, 42, 0.18);
+      background: #fff;
+    }
+    .titles-row.is-selected .titles-mark {
+      border-color: #166534;
+      background: #166534;
+      box-shadow: inset 0 0 0 3px var(--good);
+    }
+    .titles-num {
+      flex: 0 0 auto;
+      min-width: 2.5em;
+      margin-top: 1px;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .titles-row.is-selected .titles-num { color: var(--good-text); }
+    .titles-headline {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+    .titles-badge {
+      flex: 0 1 auto;
+      max-width: 76px;
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .titles-open {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      margin: -4px 0 -4px 0;
+      padding: 0;
+      border: 0;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.05);
+      color: var(--accent);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .titles-open:active { transform: scale(0.96); background: var(--accent-soft); }
+    .titles-open:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="header-left">
+        <div class="brand" id="brand">Headlines deck</div>
+        <div class="day-row">
+          <label for="daySelect">Days</label>
+          <select id="daySelect" aria-label="Choose day archive"></select>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label" id="progressLabel">—</div>
+        <div class="progress-bar"><i id="progressFill"></i></div>
+        <form class="jump" id="jumpForm" autocomplete="off">
+          <label for="jumpN">Go</label>
+          <input id="jumpN" type="number" inputmode="numeric" min="1" step="1" placeholder="#" aria-label="Jump to story number" />
+          <button type="submit">Go</button>
+        </form>
+      </div>
+      <div class="section-bar">
+        <label for="sectionSelect">Section</label>
+        <select id="sectionSelect" aria-label="Jump to section"></select>
+      </div>
+    </header>
+
+    <div class="stage" id="stage" aria-label="Headline card">
+      <article class="card" id="card"></article>
+    </div>
+
+    <div class="hint" id="hint">Swipe ← / → · Go # · Brief me · Copy list · Clear</div>
+
+    <footer class="dock">
+      <div class="dock-row">
+        <button type="button" class="ghost" id="btnPrev" aria-label="Previous">←</button>
+        <button type="button" class="primary" id="btnCopy">Copy brief list</button>
+        <button type="button" class="ghost" id="btnNext" aria-label="Next">→</button>
+      </div>
+      <div class="selected-row">
+        <div class="selected-list" id="selectedList">No stories selected for briefing yet.</div>
+        <button type="button" class="clear" id="btnClear" aria-label="Clear brief list" title="Clear brief selections">Clear</button>
+      </div>
+    </footer>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const INLINE_DATA = {"date":"2026-12-06","title":"Morning headlines — Sunday, Dec 6, 2026","note":"94 stories (7 pinned to Coverage & consumer health). Reply with story numbers for detailed briefs.","stories":[{"n":1,"source":"Wood Central","section":"Coverage & consumer health","author":"","headline":"Weyerhaeuser Cuts Output Weeks After Saying Industry Would ‘Blink’","url":"https://woodcentral.com.au/weyerhaeuser-production-cut/","summary":"Weyerhaeuser told investors Friday it will run lumber, OSB and engineered wood production up to 10% below plan this quarter and slow its Pacific Northwest harvest to match, just five weeks after CEO Devin Stockfish said OSB makers would eventually \"blink\" on capacity. Mill earnings are now expected to come in below the October forecast; affected mills and duration weren't named. US housing permits fell 8.7% in October to a 772,000 pace, the slowest in over 3.5 years. Offsetting that, land sales continue (Arkansas and Oklahoma timberland deals), and Strategic Land Solutions EBITDA guidance rose $25 million to $475 million. Raymond James kept its Strong Buy and $30 target.","digestN":1,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-05T16:01:00+00:00","tradeExcerpt":"Weyerhaeuser Cuts Output Weeks After Saying Industry Would ‘Blink’","origSection":"Trade journals — Cdn retail & consumer","pinTier":"named","featured":"Wood Central"},{"n":2,"source":"BNN Bloomberg","section":"Coverage & consumer health","author":"","headline":"‘We’re frustrated’: B.C.’s new premier wants Section 338 tariffs gone in any new U.S. deal","url":"https://www.bnnbloomberg.ca/tariffs/2026/12/06/were-frustrated-bcs-new-premier-wants-section-338-tariffs-gone-in-any-new-us-deal/","summary":"New B.C. Premier Lorne Doerkson, in his first interview since taking office, told CTV's Question Period he wants Trump's Section 338 tariffs removed in any new Canada-U.S. trade deal. Those levies cover about US$20-billion of goods, roughly 5% of Canadian exports to the U.S., and mainly hit small and mid-sized businesses in Ontario, Quebec and B.C.; they came after Prime Minister Carney walked away from talks in August. They sit on top of last year's Section 232 tariffs on steel, aluminum, lumber and autos. Doerkson said he is focused on softwood lumber, a decades-old dispute, but will wait for details before getting \"too aggressive\".","digestN":2,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-06T11:00:00+00:00","tradeExcerpt":"‘We’re frustrated’: B.C.’s new premier wants Section 338 tariffs gone in any new U.S. deal","origSection":"Trade journals — Cdn retail & consumer","pinTier":"sector","featured":"BNN Bloomberg"},{"n":3,"source":"The Wall Street Journal","section":"Coverage & consumer health","author":"","headline":"Veteran Workers Are the Winners in America’s AI Economy","url":"https://www.wsj.com/lifestyle/careers/veteran-workers-are-the-winners-in-americas-ai-economy-5c961698","summary":"America's labour market is splitting by experience: Indeed's senior-level job listings are up 18% over the past year while entry-level postings are down slightly, and employers shed 6,000 jobs in November. Companies building AI strategies are paying up for seasoned staff (recruiter Riviera Partners sees eight-figure packages for CTOs), while chatbots take over junior tasks like spreadsheets and data entry. One outsourcing firm said about 85% of its new hires were senior. The divide props up a lethargic job market but carries risks: young people who miss early jobs often fall behind, and fewer junior roles makes it harder to train the next generation of experienced workers.","digestN":3,"opinion":false,"origSection":"WSJ — Economy","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer","featured":"WSJ"},{"n":4,"source":"Bloomberg","section":"Coverage & consumer health","author":"","headline":"Fed, Bank of Canada to Kick Off Year-End Round of Rate Hikes","url":"https://www.bloomberg.com/news/articles/2026-12-05/fed-bank-of-canada-to-kick-off-year-end-round-of-rate-hikes","summary":"The Fed and Bank of Canada are expected this week to start a year-end round of rate increases by major central banks. The Fed is widely seen hiking a quarter point on Wednesday after its September move, with focus on new rate projections; investors price two more hikes by April, and Bloomberg Economics expects a median of two more in 2027. The Bank of Canada, which hiked in October for the first time in over three years, is also expected to raise again Wednesday as high oil prices fuel inflation worries. US November CPI follows Thursday, and pending home sales are forecast to hit a 16-year low.","digestN":4,"opinion":false,"origSection":"Bloomberg","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer","featured":"Bloomberg"},{"n":5,"source":"BBC","section":"Coverage & consumer health","author":"","headline":"Why 'housefishing' is making it harder for renters in New York to find a home","url":"https://www.bbc.com/news/articles/cw62p0vv2g62o","summary":"BBC Verify found that 29% of nearly 5,000 Manhattan rental listings on Zillow-owned StreetEasy in early November included at least one image with an invisible AI watermark, ranging from light retouching to altered layouts. Renters describe \"housefishing\" (wasted viewings of apartments that look far smaller, darker or differently laid out than advertised) in one of the world's tightest housing markets. StreetEasy says listings should accurately represent a home but did not say whether it checks images. Mayor Zohran Mamdani has proposed requiring landlords and agents to disclose when listing photos or videos have been digitally altered, including with AI.","digestN":5,"opinion":false,"origSection":"BBC","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer"},{"n":6,"source":"Canadian Mortgage Trends","section":"Coverage & consumer health","author":"","headline":"Montreal home sales down 17% in November as listings rise: real estate board","url":"https://www.canadianmortgagetrends.com/2026/12/montreal-home-sales-down-17-in-november-as-listings-rise-real-estate-board/","summary":"Montreal-area home sales fell 16.6% year over year in November to 2,939 transactions, from 3,523, as the Quebec Professional Association of Real Estate Brokers reported a widespread slowdown in demand across the region. The board's Charles Brant said buyers have more choice, but purchase prices combined with rising monthly costs are discouraging some would-be buyers. Prices were broadly flat: the median single-family price fell 1.6% to $640,000, while condos rose 1.2% to $430,000 and plexes 1.7% to $870,000. New listings rose 12.6% to 5,282, and total inventory jumped 23.5% to 21,954 units for sale.","digestN":6,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-05T16:22:00+00:00","tradeExcerpt":"Montreal home sales down 17% in November as listings rise: real estate board","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":"Canadian Mortgage Trends"},{"n":7,"source":"Forbes","section":"Coverage & consumer health","author":"","headline":"Holiday Spending Surges As Retailers Eye Record $1 Trillion In Sales","url":"https://www.forbes.com/sites/pamdanziger/2026/12/05/retail-sales-surge-heading-into-the-final-holiday-shopping-stretch/","summary":"","digestN":7,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-05T16:15:00+00:00","tradeExcerpt":"Holiday Spending Surges As Retailers Eye Record $1 Trillion In Sales","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer"},{"n":8,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"The biggest risks facing investors in 2027, according to economist David Rosenberg","url":"https://www.theglobeandmail.com/investing/markets/article-david-rosenberg-banks-housing-economy-answers/","summary":"In a reader Q&A, economist David Rosenberg said the biggest risk for 2027 is the Bank of Canada overdoing rate hikes, along with an AI-bubble burst tipping the economy into recession as in 2001. With $1-million he would hold 40% stocks, 40% bonds, 10% gold/oil and 10% cash, favouring India, Japan and the U.K. and energy, health care and staples. He thinks housing's worst is over but sees no clear bottom until rate cuts in 2028. He calls Canadian banks a quality play and 30-year Canada bonds at 4.2% \"very juicy\", and expects more volatility and the onset of a classic bear market.","digestN":8,"opinion":false,"featured":"Globe"},{"n":9,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"Interac cyberattack latest in wave of data breaches","url":"https://www.theglobeandmail.com/business/article-interac-ai-assisted-cyberattack-exposed-personal-or-sensitive/","summary":"Interac said an AI-assisted cyberattack detected Nov. 23 exposed personal or sensitive information, mostly business contact details, of fewer than 8,000 people: under 3,600 financial-institution customers and under 4,300 FI employees. The data came from two client-facing portals (a fraud-alert reporting system and a document portal), and included names, e-mail addresses and some payment card numbers not linked to names. Interac says the threat was contained within 24 hours and that debit, e-Transfer and verification services were unaffected. It moved its statement up to Saturday after a Globe inquiry. It is Interac's second incident in two years, after the 2025 breach at its 2Keys subsidiary.","digestN":9,"opinion":false,"featured":"Globe"},{"n":10,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"Canada’s cybersecurity agency presses for stronger encryption as AI capabilities advance","url":"https://www.theglobeandmail.com/business/technology/article-canada-cybersecurity-agency-presses-stronger-encryption-ai/","summary":"The Canadian Centre for Cyber Security issued a bulletin Saturday urging organizations to speed up moves to stronger, post-quantum encryption where risks warrant, because frontier AI models raise questions about how fast weaknesses in cryptographic systems could be found. It said there is no evidence modern encryption has been broadly compromised and Canadians can stay confident in today's protections. The agency kept its timeline (high-priority federal systems on post-quantum cryptography by 2031, the rest by 2035), but said preparations should be treated as a priority now. The guidance follows the U.S. NSA's call this week for an \"immediate transition\" after briefings from leading AI developers.","digestN":10,"opinion":false},{"n":11,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"OpenAI, Anthropic speed up efforts to prevent cryptography attacks","url":"https://www.theglobeandmail.com/business/technology/article-openai-anthropic-speed-up-efforts-to-prevent-cryptography-attacks/","summary":"Anthropic and OpenAI said Saturday they are speeding up safeguards on their commercial and internal AI models so they can't be used to attack the cryptography that protects the internet, after their testing found weaknesses in current encryption. In a joint statement backing U.S. guidance, they support moving to post-quantum cryptography and said the weaknesses pose no immediate public threat. Both are pulling forward migration of their own systems from several years out to the first half of 2027, with critical systems earlier. They are also restricting access to their cryptographic research, tightening security around their most advanced models and withholding details of how the flaws were found.","digestN":11,"opinion":false},{"n":12,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"Militants attack Barrick’s Pakistan copper-gold mine, killing eight hostages","url":"https://www.theglobeandmail.com/world/article-militants-attack-barricks-pakistan-copper-gold-mine-take-foreigners/","summary":"Pakistan said an Australian and two South Africans, all camp employees, were among eight hostages killed when gunmen attacked a copper-gold mining camp in Chagai district, Balochistan; the other five were Pakistani civilians. The attackers took about two dozen hostages and recorded propaganda videos before the killings; security forces killed all seven gunmen, a soldier died, and more than 1,000 workers were evacuated. The separatist Balochistan Liberation Front claimed responsibility. Provincial chief Sarfraz Bugti accused India and Afghanistan of backing the attackers, which New Delhi denies, and officials said such attacks aim to deter investment. Over 90% of the project's employees are from Balochistan.","digestN":12,"opinion":false,"featured":"Globe"},{"n":13,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"An interview with Warren Buffett, from the vault","url":"https://www.theglobeandmail.com/podcasts/the-decibel/article-an-interview-with-warren-buffett-from-the-vault/","summary":"In a special Sunday episode of The Decibel, Globe institutional investment reporter James Bradshaw recalls interviewing Warren Buffett, who died last week at 96, in 2017, after Berkshire Hathaway came to the rescue of a troubled Canadian mortgage lender. He discusses what it was like to sit down with the \"Oracle of Omaha\" and Buffett's impact on investing, and the episode replays one of the last on-the-record interviews The Globe had with him.","digestN":13,"opinion":false},{"n":14,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"Crashed fighter jet in Strait of Hormuz was shot down by another U.S. F-16, Iran says","url":"https://www.theglobeandmail.com/world/article-strait-of-hormuz-crash-us-f16-iran-military/","summary":"Iran's Khatam al-Anbiya military headquarters said Saturday that the U.S. F-16 that crashed near the Strait of Hormuz on Friday was mistakenly shot down by another U.S. F-16, blaming operational error and misidentification by U.S. Central Command, citing data from Iranian air defences. Iran's semi-official Mehr agency withdrew an earlier report that Iranian air defences had downed the jet. CENTCOM did not immediately comment. The U.S. military said earlier that the pilot ejected near Oman's coast, was rescued and is in good condition.","digestN":14,"opinion":false},{"n":15,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"International leaders voice concern over Iran-U.S. war at Doha Forum","url":"https://www.theglobeandmail.com/world/article-international-leaders-voice-concern-over-iran-us-war-at-doha-forum/","summary":"At the Doha Forum, regional and international leaders voiced concern over the lack of a clear exit strategy from the U.S.-Iran war, which began Feb. 28 when the U.S. and Israel attacked Iran; a June ceasefire brokered by Qatar and Pakistan collapsed within weeks. Qatar's prime minister said mediation faces \"a lot of challenges\" and stalemates, after Qatari and UAE officials met Vice-President JD Vance on Thursday to revive talks. Iranian Foreign Minister Abbas Araghchi warned things could go out of control at any moment, said next steps are up to Washington and that Iran's June-memorandum proposal stands, and acknowledged U.S. sanctions have been costly.","digestN":15,"opinion":false},{"n":16,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"Houthis threaten major Riyadh sites, warn airlines about Saudi airspace","url":"https://www.theglobeandmail.com/world/article-houthis-threaten-major-riyadh-sites-warn-airlines-about-saudi-airspace/","summary":"Saudi Arabia and Yemen's Houthis escalated their cross-border conflict Saturday. The Saudi-led coalition announced a \"decisive military response\" to Houthi attacks and told civilians to evacuate a Yemen Petroleum Company fuel depot near Sanaa, which Houthi TV later said was struck. The Iran-aligned Houthis threatened major sites in Riyadh, claimed an attack on its financial district (unconfirmed) and warned airlines that Saudi airspace, except over Mecca and Medina, would be unsafe. A Houthi missile hit a pier at Farasan port. Fighting has intensified since the Houthis seized Red Sea coastal areas in September, advancing toward the Bab el-Mandeb shipping strait.","digestN":16,"opinion":false},{"n":17,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"More than 600,000 Russian troops killed in Ukraine since invasion, U.K. spy agency chief says","url":"https://www.theglobeandmail.com/world/article-russian-troops-killed-ukraine-uk-spy-agency-chief-doha-forum/","summary":"MI6 chief Blaise Metreweli told the Doha Forum that more than 600,000 Russian troops have been killed in Ukraine and over 1.6 million have been casualties, with 50,000 killed or wounded each month. That is about 100,000 above Britain's September estimate. She said Russia captured just over 0.3% of Ukraine's territory this year and that the war is causing fuel shortages, a ballooning budget deficit and a drained sovereign wealth fund. She called grinding attrition the most likely scenario. Independent Russian media, citing leaked data, put deaths above 700,000; the Kremlin said only its Defence Ministry can report losses.","digestN":17,"opinion":false},{"n":18,"source":"The Globe and Mail","section":"Globe — Business & Investing","author":"","headline":"Germany’s far-right AfD in push to appoint first state premier","url":"https://www.theglobeandmail.com/world/article-germanys-far-right-afd-in-push-to-appoint-first-state-premier/","summary":"The far-right AfD will try Tuesday to install Ulrich Siegmund as its first-ever state premier, in Saxony-Anhalt, three months after winning the state election there. The party is three seats short of an absolute majority and may need renegade votes over two or three rounds, while other parties plan to back a single non-partisan candidate under their \"firewall\" policy. The AfD, classed as extremist by security authorities in the state, now leads national polls ahead of Chancellor Friedrich Merz's CDU and sees Saxony-Anhalt as a step toward winning power in the 2029 federal election.","digestN":18,"opinion":false},{"n":19,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"Why Jensen Huang’s Affair Is Now an Accounting Nightmare for Nvidia","url":"https://www.wsj.com/business/why-jensen-huangs-affair-is-now-an-accounting-nightmare-for-nvidia-4d1b3e27","summary":"","digestN":19,"opinion":false,"featured":"WSJ"},{"n":20,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"The Lawyer With Unenviable Task of Investigating What Happened at Nvidia","url":"https://www.wsj.com/us-news/law/nvidia-investigation-who-is-joon-kim-60081d11","summary":"","digestN":20,"opinion":false},{"n":21,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"Anthropic and OpenAI Tighten Access to Research After Encryption Threat","url":"https://www.wsj.com/tech/ai/anthropic-and-openai-lock-down-cryptographic-research-after-fresh-findings-9b53f95a","summary":"","digestN":21,"opinion":false},{"n":22,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"Amazon Embraces Open Model Boom","url":"https://www.wsj.com/cio-journal/amazon-embraces-open-model-boom-c26f8bdb","summary":"","digestN":22,"opinion":false},{"n":23,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"Exxon Dials Up Diesel Production","url":"https://www.wsj.com/logistics-report/exxon-dials-up-diesel-production-bdf4b053","summary":"","digestN":23,"opinion":false,"featured":"WSJ"},{"n":24,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"CEOs Are Getting Older. Does it Matter?","url":"https://www.wsj.com/business/ceos-are-getting-older-does-it-matter-65338121","summary":"","digestN":24,"opinion":false},{"n":25,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"The Boss Behind the Ikon Ski Pass Bets There Is Still Room to Grow","url":"https://www.wsj.com/lifestyle/travel/the-boss-behind-the-ikon-ski-pass-bets-there-is-still-room-to-grow-ca86a527","summary":"","digestN":25,"opinion":false},{"n":26,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"The Canadian Brothers Ensnared in a Pharma Drug-Importation Sting","url":"https://www.wsj.com/health/pharma/fda-canarx-export-pharmacy-c4106861","summary":"","digestN":26,"opinion":false},{"n":27,"source":"The Wall Street Journal","section":"WSJ — Business","author":"","headline":"Biogen’s Litifilimab Hits Goals in Phase 3 Cutaneous Lupus Erythematosus Study","url":"https://www.wsj.com/health/pharma/biogens-litifilimab-hits-goals-in-phase-3-cutaneous-lupus-erythematosus-study-29f3c88a","summary":"","digestN":27,"opinion":false},{"n":28,"source":"The Wall Street Journal","section":"WSJ — Economy","author":"","headline":"Why Wall Street’s Incoming Rep. Brad Lander Wants to Pause AI Growth","url":"https://www.wsj.com/podcasts/take-on-the-week/why-wall-streets-incoming-rep-brad-lander-wants-to-pause-ai-growth/69bdeb5b-f791-47e2-9d55-53ba9d450927","summary":"","digestN":28,"opinion":false},{"n":29,"source":"The Wall Street Journal","section":"WSJ — Economy","author":"","headline":"The 48 Hours When Iran’s Future Hung in the Balance","url":"https://www.wsj.com/world/middle-east/iran-48-hours-protests-crackdown-40ecc6ef","summary":"","digestN":29,"opinion":false},{"n":30,"source":"The Wall Street Journal","section":"WSJ — Economy","author":"","headline":"Iran Will Crack Down Hard if Protesters Rise Up Again, Foreign Minister Says","url":"https://www.wsj.com/world/middle-east/iran-will-crack-down-hard-if-protesters-rise-up-again-foreign-minister-says-e5c8638f","summary":"","digestN":30,"opinion":false},{"n":31,"source":"The Wall Street Journal","section":"WSJ — Economy","author":"","headline":"U.S. Investigating Whether Friendly Fire Brought Down F-16 Near Iran","url":"https://www.wsj.com/politics/national-security/u-s-investigating-whether-friendly-fire-brought-down-f-16-near-iran-f2223c94","summary":"","digestN":31,"opinion":false},{"n":32,"source":"The Wall Street Journal","section":"WSJ — Economy","author":"","headline":"In Poland, the Ukraine War Feels Closer Than Ever Before","url":"https://www.wsj.com/world/europe/in-poland-the-ukraine-war-feels-closer-than-ever-before-d4e379d6","summary":"","digestN":32,"opinion":false},{"n":33,"source":"The Wall Street Journal","section":"WSJ — Economy","author":"","headline":"How Stephen Miller Learned to Bend the Government Bureaucracy to His Will","url":"https://www.wsj.com/politics/policy/stephen-miller-trump-chief-of-staff-b178cf1f","summary":"","digestN":33,"opinion":false},{"n":34,"source":"The Wall Street Journal","section":"WSJ — Markets & Finance","author":"","headline":"Stock Exchanges Will Be Open All Night. Traders Plan to Wait Until Morning.","url":"https://www.wsj.com/finance/stocks/stock-exchanges-will-be-open-all-night-traders-plan-to-wait-until-morning-7e2268d7","summary":"","digestN":34,"opinion":false,"featured":"WSJ"},{"n":35,"source":"The Wall Street Journal","section":"WSJ — Markets & Finance","author":"","headline":"The Market’s Favorite Barometer Is Wrong—and Stocks Are Still Too Expensive","url":"https://www.wsj.com/finance/stocks/the-markets-favorite-barometer-is-wrongand-stocks-are-still-too-expensive-5937e9c4","summary":"","digestN":35,"opinion":false},{"n":36,"source":"The Wall Street Journal","section":"WSJ — Markets & Finance","author":"","headline":"Apartment Owners Grapple With ‘Negative Leverage’","url":"https://www.wsj.com/real-estate/apartment-owners-grapple-with-negative-leverage-c3ade1ec","summary":"","digestN":36,"opinion":false},{"n":37,"source":"The Wall Street Journal","section":"WSJ — Markets & Finance","author":"","headline":"The Hardest Financial Decision in Retirement Isn’t Your Portfolio. It’s Your House.","url":"https://www.wsj.com/finance/investing/retirement-selling-home-80f303bc","summary":"","digestN":37,"opinion":false},{"n":38,"source":"The Wall Street Journal","section":"WSJ — Markets & Finance","author":"","headline":"The Toll of Caring for Both Your Parents and Children","url":"https://www.wsj.com/health/wellness/the-toll-of-caring-for-both-your-parents-and-children-ed67397d","summary":"","digestN":38,"opinion":false},{"n":39,"source":"The Wall Street Journal","section":"WSJ — Markets & Finance","author":"","headline":"What I Saw Inside Warren Buffett’s World in Omaha","url":"https://www.wsj.com/business/what-i-saw-inside-warren-buffetts-world-in-omaha-b6b28f33","summary":"","digestN":39,"opinion":false},{"n":40,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Big Tech's Borrowing Slowdown Offers Relief to US Bond Investors","url":"https://www.bloomberg.com/news/articles/2026-12-05/in-ai-tug-of-war-us-bond-investors-gain-ground-credit-weekly","summary":"","digestN":40,"opinion":false,"featured":"Bloomberg"},{"n":41,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Lawyers Suing Nvidia Seize 'Gold Mine' in Huang Senate Testimony","url":"https://www.bloomberg.com/news/articles/2026-12-05/lawyers-suing-nvidia-seize-gold-mine-in-huang-senate-testimony","summary":"","digestN":41,"opinion":false},{"n":42,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Vance Is the Real Loser of the Nvidia Scandal","url":"https://www.bloomberg.com/opinion/articles/2026-12-05/vance-is-the-real-loser-of-the-nvidia-scandal","summary":"","digestN":42,"opinion":true},{"n":43,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Wall Street's Bitcoin Embrace Comes With a $35 Billion Hangover","url":"https://www.bloomberg.com/news/articles/2026-12-05/wall-street-s-bitcoin-embrace-comes-with-a-35-billion-hangover","summary":"","digestN":43,"opinion":false},{"n":44,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Old Bitcoin Wallets Move $1.2 Billion, Rattling Crypto Market","url":"https://www.bloomberg.com/news/articles/2026-12-05/old-bitcoin-wallets-move-1-2-billion-rattling-crypto-market","summary":"","digestN":44,"opinion":false},{"n":45,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Standard Chartered Suffers Mass Outage After Security Curbs","url":"https://www.bloomberg.com/news/articles/2026-12-06/standard-chartered-suffers-widespread-digital-banking-outage","summary":"","digestN":45,"opinion":false},{"n":46,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"FBI Warns AI Is Helping Hackers Automate Attacks on US Targets","url":"https://www.bloomberg.com/news/articles/2026-12-05/fbi-warns-ai-is-helping-hackers-automate-attacks-on-us-targets","summary":"","digestN":46,"opinion":false},{"n":47,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Why Growing AI Adoption Raises Alarms About Privacy","url":"https://www.bloomberg.com/news/articles/2026-12-05/why-growing-ai-adoption-raises-alarms-about-privacy","summary":"","digestN":47,"opinion":false},{"n":48,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Mercedes Workers Agree to Work Longer to Keep Plants Open","url":"https://www.bloomberg.com/news/articles/2026-12-05/mercedes-reaches-deal-to-end-35-hour-week-keep-plants-open","summary":"","digestN":48,"opinion":false},{"n":49,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"EU Countries Move Closer to Deal on New Climate Rules for Cars","url":"https://www.bloomberg.com/news/articles/2026-12-05/eu-countries-move-closer-to-deal-on-new-climate-rules-for-cars","summary":"","digestN":49,"opinion":false},{"n":50,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Pentagon Official Puts $45 Billion Price Tag on Munitions Gap","url":"https://www.bloomberg.com/news/articles/2026-12-05/pentagon-official-puts-45-billion-price-tag-on-munitions-gap","summary":"","digestN":50,"opinion":false},{"n":51,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Meloni Pledges Energy Aid Igniting 2027 Reelection Campaign","url":"https://www.bloomberg.com/news/articles/2026-12-05/meloni-pledges-energy-aid-igniting-2027-reelection-campaign","summary":"","digestN":51,"opinion":false},{"n":52,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Machado Leads Venezuela Caravan to Press for New Elections","url":"https://www.bloomberg.com/news/articles/2026-12-05/machado-leads-venezuela-caravan-to-press-for-new-elections","summary":"","digestN":52,"opinion":false},{"n":53,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Ukraine Is Trying to Counter Russia's Influence in Africa","url":"https://www.bloomberg.com/news/articles/2026-12-06/ukraine-is-trying-to-counter-russia-s-influence-in-africa","summary":"","digestN":53,"opinion":false},{"n":54,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Slovenians Vote on Controversial Plan to Ease Tax Burden on Richest Citizens","url":"https://www.bloomberg.com/news/articles/2026-12-06/slovenians-vote-on-controversial-plan-to-ease-tax-burden-on-richest-citizens","summary":"","digestN":54,"opinion":false},{"n":55,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Adani Ports Wins Approval to Buy Shipping Terminal Near Mumbai","url":"https://www.bloomberg.com/news/articles/2026-12-06/adani-ports-wins-approval-to-buy-shipping-terminal-near-mumbai","summary":"","digestN":55,"opinion":false},{"n":56,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"Trump is running out of time in Iran as Democrats vow to defund his war","url":"https://www.ft.com/content/8fae43a8-84d9-4ec0-a460-ed6953e1e6c6","summary":"","digestN":56,"opinion":false},{"n":57,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"‘Buying a fire extinguisher from the arsonists’: Bankers fume about Big Tech’s AI risk","url":"https://www.ft.com/content/523d684d-0aca-409b-9ba6-5f8623f189f1","summary":"","digestN":57,"opinion":false,"featured":"FT"},{"n":58,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"A Wall Street flame-thrower learns the art of diplomacy","url":"https://www.ft.com/content/fce2a8dd-6945-4c78-804b-d2fff646dccd","summary":"","digestN":58,"opinion":false},{"n":59,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"David Ellison’s prized Warner Bros is having a bad year at the box office","url":"https://www.ft.com/content/e2be06a4-71d0-4119-8c47-4cf8c29f7789","summary":"","digestN":59,"opinion":false},{"n":60,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"The mighty dollar is back","url":"https://www.ft.com/content/207ea02a-e716-417e-b04a-4e5a3d66e094","summary":"","digestN":60,"opinion":false,"featured":"FT"},{"n":61,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"BCG ties promotions to Saudi relocation for Dubai staff","url":"https://www.ft.com/content/390aed63-e604-49b2-99e6-0aae0a1bac4f","summary":"","digestN":61,"opinion":false},{"n":62,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"Dubai releases British businessman detained for 18 years","url":"https://www.ft.com/content/7bd7a57f-2c6a-45a2-a309-85cddc13a251","summary":"","digestN":62,"opinion":false},{"n":63,"source":"FT","section":"FT - Front Page (Home Top Stories)","author":"","headline":"Le Pen to meet Meloni in surprise rapprochement","url":"https://www.ft.com/content/382ba688-d94d-43c1-8c42-871618a28b8f","summary":"","digestN":63,"opinion":false},{"n":64,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"US gas giant says reforms could spark pipeline blitz to meet rising demand","url":"https://www.ft.com/content/88880f3c-bff9-4041-a023-b68a0431502b","summary":"","digestN":64,"opinion":false},{"n":65,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Can France’s biggest private equity firm preserve its independence?","url":"https://www.ft.com/content/af7f4fc9-dbde-441d-b14c-77324cf3b2d0","summary":"","digestN":65,"opinion":false},{"n":66,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Apollo settles lawsuit over alleged sweetheart tax deal for founders","url":"https://www.ft.com/content/39e3b81f-9a41-4e77-b1cf-cc75ca863a0a","summary":"","digestN":66,"opinion":false},{"n":67,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"China’s EV triumph hammers Germany’s once-mighty unions","url":"https://www.ft.com/content/6ddd820f-3be2-463c-a0eb-6cd8c5ed07c9","summary":"","digestN":67,"opinion":false},{"n":68,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Chipmakers seek to reduce dependence on Nvidia","url":"https://www.ft.com/content/557f53e8-f2d7-4595-9525-d7c12f1b2d63","summary":"","digestN":68,"opinion":false},{"n":69,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Singapore on the hunt for energy security deals","url":"https://www.ft.com/content/f871b662-ec4c-470f-9729-6d45dee76bd4","summary":"","digestN":69,"opinion":false},{"n":70,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Eric Trump joins New York hedge fund targeting ‘special situations’","url":"https://www.ft.com/content/015dc78a-f867-441e-8059-1148447c826e","summary":"","digestN":70,"opinion":false},{"n":71,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"The struggle for the City of London’s soul","url":"https://www.ft.com/content/20c107b1-5ea3-412a-bb24-0504aab2c93a","summary":"","digestN":71,"opinion":false},{"n":72,"source":"FT","section":"FT - Companies & Markets - Opinion","author":"","headline":"Could Buffett have thrived in a post-American world?","url":"https://www.ft.com/content/b14e945f-e862-4751-a485-6bd7e7355a81","summary":"","digestN":72,"opinion":true},{"n":73,"source":"FT","section":"FT - Companies & Markets - Opinion","author":"","headline":"Luxury turnarounds borrow from the bog-standard kind","url":"https://www.ft.com/content/7f23751b-fa86-41e1-826e-1092eddcef8d","summary":"","digestN":73,"opinion":true},{"n":74,"source":"Reuters","section":"Reuters","author":"","headline":"BOJ has told Japan government it plans to raise rate to 1.5% next week, Kyodo reports","url":"https://www.reuters.com/world/boj-has-told-japan-government-it-plans-raise-rate-15-next-week-kyodo-reports-2026-12-06/","summary":"","digestN":74,"opinion":false,"featured":"Reuters"},{"n":75,"source":"Reuters","section":"Reuters","author":"","headline":"Authentic Brands lines up banks for New York IPO, Sky News reports","url":"https://www.reuters.com/legal/transactional/authentic-brands-lines-up-banks-new-york-ipo-sky-news-reports-2026-12-06/","summary":"","digestN":75,"opinion":false},{"n":76,"source":"Reuters","section":"Reuters","author":"","headline":"Russia unlikely to weigh deal to end Ukraine war until spring, CIA chief says","url":"https://www.reuters.com/world/europe/russia-unlikely-weigh-deal-end-ukraine-war-until-spring-cia-chief-says-2026-12-06/","summary":"","digestN":76,"opinion":false},{"n":77,"source":"Reuters","section":"Reuters","author":"","headline":"US defense chief presses for massive Pentagon spending boost","url":"https://www.reuters.com/business/aerospace-defense/us-defense-chief-presses-massive-pentagon-spending-boost-2026-12-06/","summary":"","digestN":77,"opinion":false},{"n":78,"source":"Reuters","section":"Reuters","author":"","headline":"China's 'brazen' weapon test lifts veil on space warfare, US admiral says","url":"https://www.reuters.com/business/aerospace-defense/chinas-brazen-weapon-test-lifts-veil-space-warfare-us-admiral-says-2026-12-05/","summary":"","digestN":78,"opinion":false},{"n":79,"source":"Reuters","section":"Reuters","author":"","headline":"China fires water cannon at Philippine vessel in South China Sea","url":"https://www.reuters.com/world/china/china-says-it-used-water-cannon-against-philippine-vessel-south-china-sea-2026-12-05/","summary":"","digestN":79,"opinion":false},{"n":80,"source":"Reuters","section":"Reuters","author":"","headline":"Ukrainian drones strike factory in Russia's Tver region","url":"https://www.reuters.com/world/ukrainian-drones-strike-factory-russias-tver-region-2026-12-06/","summary":"","digestN":80,"opinion":false},{"n":81,"source":"Reuters","section":"Reuters","author":"","headline":"Israel's Eisenkot faces deadline in bid to end Netanyahu era","url":"https://www.reuters.com/world/middle-east/israels-eisenkot-faces-deadline-bid-end-netanyahu-era-2026-12-06/","summary":"","digestN":81,"opinion":false},{"n":82,"source":"Reuters","section":"Reuters","author":"","headline":"Lebanon's Aoun urges de-escalation after days of protests by Hezbollah supporters","url":"https://www.reuters.com/world/middle-east/lebanons-aoun-urges-de-escalation-after-days-protests-by-hezbollah-supporters-2026-12-06/","summary":"","digestN":82,"opinion":false},{"n":83,"source":"Reuters","section":"Reuters","author":"","headline":"US rejects petition seeking recall of 2.2 million Tesla vehicles over acceleration claims","url":"https://www.reuters.com/business/autos-transportation/us-rejects-petition-seeking-recall-22-million-tesla-vehicles-over-acceleration-2026-12-05/","summary":"","digestN":83,"opinion":false},{"n":84,"source":"Reuters","section":"Reuters","author":"","headline":"India's finance minister confident of meeting FY27 fiscal deficit target","url":"https://www.reuters.com/world/india/indias-finance-minister-confident-meeting-fy27-fiscal-deficit-target-2026-12-05/","summary":"","digestN":84,"opinion":false},{"n":85,"source":"CBC","section":"CBC","author":"","headline":"Ontario construction workers challenge pension plan changes","url":"https://www.cbc.ca/news/canada/toronto/liuna-union-pension-change-early-retirement-members-9.7449635","summary":"","digestN":85,"opinion":false,"featured":"CBC"},{"n":86,"source":"CBC","section":"CBC","author":"","headline":"Carney to be awarded prestigious European prize for advancing continental unity","url":"https://www.cbc.ca/news/politics/carney-charlemagne-prize-europe-eu-canada-unity-9.7449508","summary":"","digestN":86,"opinion":false},{"n":87,"source":"CBC","section":"CBC","author":"","headline":"Quebec voters head to the polls in 3  federal byelections Monday. Here’s what’s at stake","url":"https://www.cbc.ca/news/canada/montreal/quebec-byelection-saint-hyacinthe-bagot-acton-rosemont-laurier-sainte-marie-ndp-plc-bq-cpc-9.7447663","summary":"","digestN":87,"opinion":false},{"n":88,"source":"CBC","section":"CBC","author":"","headline":"Manitoba premier polls as most popular in Canada; Alberta’s leader is least loved","url":"https://www.cbc.ca/news/canada/edmonton/premier-popularity-poll-wab-kinew-danielle-smith-9.7448873","summary":"","digestN":88,"opinion":false},{"n":89,"source":"CBC","section":"CBC","author":"","headline":"Allowing SpaceX to put 1 million satellites in orbit threatens our environment and our safety, experts say","url":"https://www.cbc.ca/news/science/spacex-million-satellites-data-centres-9.7446629","summary":"","digestN":89,"opinion":false},{"n":90,"source":"BBC","section":"BBC","author":"","headline":"Business secretary warns against laws to slow AI development","url":"https://www.bbc.com/news/articles/cwm2j1j8j2g1o","summary":"","digestN":90,"opinion":false},{"n":91,"source":"BBC","section":"BBC","author":"","headline":"Jensen Huang's Senate grilling may be just a preview for what big tech has coming","url":"https://www.bbc.com/news/articles/cmlywz07290po","summary":"","digestN":91,"opinion":false},{"n":92,"source":"BBC","section":"BBC","author":"","headline":"Do you need a back-up bank account? Why millions of people already have one","url":"https://www.bbc.com/news/articles/c6174zezjlvzo","summary":"","digestN":92,"opinion":false},{"n":93,"source":"BBC","section":"BBC","author":"","headline":"People going without heating due to 'diabolical' price of oil","url":"https://www.bbc.com/news/articles/c64gnre0rjrjo","summary":"","digestN":93,"opinion":false},{"n":94,"source":"BBC","section":"BBC","author":"","headline":"Hamas military chief killed in overnight Gaza strike","url":"https://www.bbc.com/news/articles/cmkgk17zkgqeo","summary":"","digestN":94,"opinion":false}]};
+    const $ = (id) => document.getElementById(id);
+    const state = { stories: [], i: 0, selected: new Set() };
+
+    // --- localStorage persistence (keyed by digest day; soft-fail if blocked) ---
+    const PERSIST_PREFIX = 'digest-deck:';
+    function persistKey(date) {
+      const d = String(date || '').trim();
+      return d ? (PERSIST_PREFIX + d) : '';
+    }
+    function digestDayDate() {
+      if (typeof INLINE_DATA !== 'undefined' && INLINE_DATA && INLINE_DATA.date) return String(INLINE_DATA.date);
+      const m = (location.pathname || '').match(/\/d\/(\d{4}-\d{2}-\d{2})\//);
+      return m ? m[1] : '';
+    }
+    function loadPersistedState(date) {
+      const key = persistKey(date);
+      if (!key) return null;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return (data && typeof data === 'object') ? data : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    function savePersistedState() {
+      const date = digestDayDate();
+      const key = persistKey(date);
+      if (!key) return;
+      try {
+        const s = (typeof current === 'function') ? current() : null;
+        const payload = {
+          selected: [...state.selected].map(Number).filter(Number.isFinite),
+          i: state.i,
+          n: (s && s.n != null) ? s.n : null,
+          digestN: (s && s.digestN != null) ? s.digestN : null,
+        };
+        localStorage.setItem(key, JSON.stringify(payload));
+      } catch (_) {
+        // private mode / quota — deck still works without persistence
+      }
+    }
+    function restorePersistedState() {
+      const date = digestDayDate();
+      if (!date) return;
+      const data = loadPersistedState(date);
+      if (!data) return;
+      try {
+        const valid = new Set(state.stories.map(s => s.n));
+        const nums = Array.isArray(data.selected) ? data.selected : [];
+        state.selected = new Set(nums.map(Number).filter(n => valid.has(n)));
+      } catch (_) {}
+      // URL jump (#N / ?n=) wins over saved card position
+      if (typeof parseJumpTarget === 'function' && parseJumpTarget()) return;
+      let idx = -1;
+      if (data.digestN != null && typeof indexForNumber === 'function') idx = indexForNumber(data.digestN);
+      if (idx < 0 && data.n != null) idx = state.stories.findIndex(s => s.n === data.n);
+      if (idx < 0 && Number.isFinite(Number(data.i))) {
+        idx = Math.max(0, Math.min(state.stories.length - 1, Number(data.i)));
+      }
+      if (idx >= 0) state.i = idx;
+    }
+    window.addEventListener('pagehide', () => { try { savePersistedState(); } catch (_) {} });
+
+    const card = $('card');
+    const stage = $('stage');
+    const toastEl = $('toast');
+
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function current() {
+      return state.stories[state.i] || null;
+    }
+
+    function renderSelected() {
+      const nums = [...state.selected].map(n => {
+        const st = state.stories.find(x => x.n === n);
+        return (st && st.digestN != null) ? st.digestN : n;
+      }).sort((a,b)=>a-b);
+      $('btnCopy').textContent = nums.length
+        ? `Copy brief list (${nums.length})`
+        : 'Copy brief list';
+      $('selectedList').textContent = nums.length
+        ? `Selected: ${nums.join(', ')} — paste into News Headlines chat for detailed briefs.`
+        : 'No stories selected for briefing yet.';
+      const clearBtn = $('btnClear');
+      if (clearBtn) clearBtn.disabled = !nums.length;
+      if (typeof syncTitlesSelection === 'function') syncTitlesSelection();
+      const brief = card.querySelector('[data-brief]');
+      const s = current();
+      if (brief && s) {
+        const on = state.selected.has(s.n);
+        brief.classList.toggle('on', on);
+        brief.textContent = on ? 'Selected ✓' : 'Brief me';
+      }
+      const pillHost = card.querySelector('[data-meta]');
+      if (pillHost && s) {
+        const existing = pillHost.querySelector('.pill.selected');
+        const on = state.selected.has(s.n);
+        if (on && !existing) {
+          const p = document.createElement('span');
+          p.className = 'pill selected';
+          p.textContent = 'For brief';
+          pillHost.appendChild(p);
+        } else if (!on && existing) existing.remove();
+      }
+    }
+
+    function updateChrome() {
+      if (typeof syncSectionSelect === 'function') syncSectionSelect();
+      const total = state.stories.length || 1;
+      const i = state.i;
+      $('progressFill').style.width = (((i + 1) / total) * 100) + '%';
+      $('progressLabel').textContent = `${i + 1} / ${total}`;
+      const s = current();
+      const jump = $('jumpN');
+      if (jump && document.activeElement !== jump) {
+        const num = s && s.digestN != null ? s.digestN : (s ? s.n : '');
+        jump.value = num === '' ? '' : String(num);
+        jump.max = String(total);
+      }
+      if (s) {
+        document.title = `${s.source}: ${s.headline} · Headlines`;
+        const hashNum = s.digestN != null ? s.digestN : s.n;
+        const want = '#' + hashNum;
+        if (location.hash !== want) {
+          history.replaceState(null, '', want);
+        }
+      }
+      renderSelected();
+      if (typeof savePersistedState === 'function') savePersistedState();
+    }
+
+    function paintCard() {
+      const s = current();
+      card.innerHTML = '';
+      if (!s) return;
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      const srcBlock = document.createElement('div');
+      srcBlock.className = 'source-block';
+      const source = document.createElement('h2');
+      source.className = 'source';
+      source.textContent = s.source || 'Source';
+      srcBlock.appendChild(source);
+      const isGlobe = /globe/i.test(String(s.source || ''));
+      // Non-Globe: keep author under source when present. Globe authors render in the opinion-tab meta row.
+      if (s.author && !isGlobe) {
+        // Section label removed from cards (see top-bar section dropdown); author only.
+        const row = document.createElement('div');
+        row.className = 'section-row';
+        const au = document.createElement('div');
+        au.className = 'author';
+        au.textContent = s.author;
+        row.appendChild(au);
+        srcBlock.appendChild(row);
+      }
+      top.appendChild(srcBlock);
+      const dig = document.createElement('div');
+      dig.className = 'digest';
+      dig.textContent = s.digestN != null ? `Digest #${s.digestN}` : `#${s.n}`;
+      top.appendChild(dig);
+      card.appendChild(top);
+
+      const h = document.createElement('h1');
+      h.className = 'headline';
+      h.textContent = s.headline;
+      card.appendChild(h);
+
+      const sum = document.createElement('p');
+      sum.className = 'summary';
+      sum.textContent = s.summary || 'Open the story, or tap Brief me and copy the list back into chat.';
+      card.appendChild(sum);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.dataset.meta = '1';
+      if (s.opinion) {
+        const p = document.createElement('span');
+        p.className = 'pill opinion';
+        p.textContent = 'Opinion';
+        meta.appendChild(p);
+      }
+      // Globe synopsis cards: author sits in the opinion-tab area (beside Opinion, or in that spot if not opinion).
+      if (isGlobe && s.author) {
+        const p = document.createElement('span');
+        p.className = 'pill author-pill';
+        p.textContent = s.author;
+        meta.appendChild(p);
+      }
+      if (s.featured) {
+        const p = document.createElement('span');
+        p.className = 'pill featured';
+        p.textContent = s.featured;
+        meta.appendChild(p);
+      }
+      card.appendChild(meta);
+
+      const open = document.createElement('a');
+      open.className = 'open';
+      open.href = s.url;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.textContent = 'Open article →';
+      open.addEventListener('click', (e) => openExternal(s.url, e));
+      card.appendChild(open);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.textContent = 'Skip';
+      skip.addEventListener('click', () => go(1));
+      const brief = document.createElement('button');
+      brief.type = 'button';
+      brief.className = 'good';
+      brief.dataset.brief = '1';
+      brief.textContent = 'Brief me';
+      brief.addEventListener('click', () => toggleBrief(s.n));
+      actions.appendChild(skip);
+      actions.appendChild(brief);
+      card.appendChild(actions);
+
+      card.style.transform = 'translateX(0)';
+      card.style.opacity = '1';
+      updateChrome();
+    }
+
+
+    // Publisher apps (esp. Globe) claim https links via App Links / Universal Links
+    // and then fail to load. Prefer the browser the user already has signed-in.
+    function openExternal(url, e) {
+      if (e) e.preventDefault();
+      if (!url) return;
+      const ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) {
+        try {
+          const u = new URL(url);
+          const intentUrl =
+            'intent://' + u.host + u.pathname + u.search + u.hash +
+            '#Intent;scheme=https;package=com.android.chrome;' +
+            'S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+          window.location.href = intentUrl;
+          return;
+        } catch (_) {}
+      }
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        window.open(siteUrl('open.html?u=') + encodeURIComponent(url), '_blank', 'noopener,noreferrer');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function go(delta) {
+      if (!state.stories.length) return;
+      const next = Math.max(0, Math.min(state.stories.length - 1, state.i + delta));
+      if (next === state.i) {
+        // bounce
+        card.style.transform = `translateX(${delta < 0 ? 12 : -12}px)`;
+        setTimeout(() => { card.style.transform = 'translateX(0)'; }, 120);
+        return;
+      }
+      const dir = next > state.i ? -1 : 1;
+      card.style.transform = `translateX(${dir * 28}px)`;
+      card.style.opacity = '0.35';
+      setTimeout(() => {
+        state.i = next;
+        paintCard();
+      }, 120);
+    }
+
+    function indexForNumber(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n) || n < 1) return -1;
+      let idx = state.stories.findIndex(s => s.digestN === n);
+      if (idx < 0) idx = state.stories.findIndex(s => s.n === n);
+      return idx;
+    }
+
+    function goToNumber(num, { silent } = {}) {
+      const idx = indexForNumber(num);
+      if (idx < 0) {
+        if (!silent) toast(`No story #${num}`);
+        return false;
+      }
+      if (idx === state.i) {
+        paintCard();
+        return true;
+      }
+      card.style.transform = 'translateX(0)';
+      card.style.opacity = '0.35';
+      setTimeout(() => {
+        state.i = idx;
+        paintCard();
+      }, 80);
+      return true;
+    }
+
+    function parseJumpTarget() {
+      const params = new URLSearchParams(location.search);
+      const q = params.get('n') || params.get('story') || params.get('go');
+      if (q) return q;
+      const h = (location.hash || '').replace(/^#/, '').trim();
+      if (/^\d+$/.test(h)) return h;
+      const m = h.match(/^(?:n|story|go)=(\d+)$/i);
+      return m ? m[1] : null;
+    }
+
+    function toggleBrief(n) {
+      if (state.selected.has(n)) state.selected.delete(n);
+      else state.selected.add(n);
+      const st = state.stories.find(x => x.n === n);
+      const label = (st && st.digestN != null) ? st.digestN : n;
+      toast(state.selected.has(n) ? `Added #${label}` : `Removed #${label}`);
+      renderSelected();
+      if (typeof savePersistedState === 'function') savePersistedState();
+    }
+
+    async function copyList() {
+      const nums = [...state.selected].map(n => {
+        const st = state.stories.find(x => x.n === n);
+        return (st && st.digestN != null) ? st.digestN : n;
+      }).sort((a,b)=>a-b);
+      if (!nums.length) {
+        toast('Select at least one story first');
+        return;
+      }
+      const text = nums.join(', ');
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`Copied: ${text}`);
+      } catch {
+        prompt('Copy these numbers into News Headlines chat:', text);
+      }
+    }
+
+    function clearBriefList() {
+      if (!state.selected.size) {
+        toast('Nothing selected');
+        return;
+      }
+      const n = state.selected.size;
+      if (!confirm(`Clear ${n} selected ${n === 1 ? 'story' : 'stories'}? This can't be undone.`)) {
+        return;
+      }
+      state.selected = new Set();
+      renderSelected();
+      if (typeof savePersistedState === 'function') savePersistedState();
+      toast('Cleared brief list');
+    }
+
+    $('btnNext').onclick = () => go(1);
+    $('btnPrev').onclick = () => go(-1);
+    $('btnCopy').onclick = copyList;
+    if ($('btnClear')) $('btnClear').onclick = clearBriefList;
+    $('jumpForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = $('jumpN').value.trim();
+      if (!v) return;
+      goToNumber(v);
+      $('jumpN').blur();
+    });
+    $('progressLabel').addEventListener('click', () => {
+      const el = $('jumpN');
+      el.focus();
+      el.select();
+    });
+
+    window.addEventListener('hashchange', () => {
+      const t = parseJumpTarget();
+      if (t) goToNumber(t, { silent: true });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowRight' || e.key === 'j') go(1);
+      if (e.key === 'ArrowLeft' || e.key === 'k') go(-1);
+      if (e.key === 'g' && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        const el = $('jumpN');
+        el.focus();
+        el.select();
+      }
+      if (e.key === ' ' || e.key === 'b') {
+        e.preventDefault();
+        const s = current();
+        if (s) toggleBrief(s.n);
+      }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) copyList();
+    });
+
+    // Pointer swipe on the stage (works for touch + mouse).
+    // Left = next, right = previous. Use the dominant peak travel of the
+    // gesture (not the release point) with a moderate equal threshold so
+    // both directions actually commit.
+    // When the summary is long enough to scroll, touch-action:pan-y keeps
+    // vertical scrolling, and once the gesture locks to horizontal we freeze
+    // that scroll so the deck swipe can take over.
+    let drag = null;
+    const SWIPE_MIN = 48;
+    function summaryEl() {
+      return card.querySelector('.summary');
+    }
+    function freezeSummaryScroll(freeze) {
+      const sum = summaryEl();
+      if (!sum) return;
+      if (freeze) {
+        if (sum.dataset.scrollFrozen === '1') return;
+        sum.dataset.scrollFrozen = '1';
+        sum.dataset.prevOverflowY = sum.style.overflowY || '';
+        sum.dataset.prevTouchAction = sum.style.touchAction || '';
+        sum.style.overflowY = 'hidden';
+        sum.style.touchAction = 'none';
+      } else if (sum.dataset.scrollFrozen === '1') {
+        sum.style.overflowY = sum.dataset.prevOverflowY || '';
+        sum.style.touchAction = sum.dataset.prevTouchAction || '';
+        delete sum.dataset.scrollFrozen;
+        delete sum.dataset.prevOverflowY;
+        delete sum.dataset.prevTouchAction;
+      }
+    }
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, a, input, form')) return;
+      drag = {
+        id: e.pointerId, x: e.clientX, y: e.clientY,
+        moved: false, axis: null, maxRight: 0, maxLeft: 0
+      };
+      card.classList.add('dragging');
+      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    }, true);
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (dx > drag.maxRight) drag.maxRight = dx;
+      if (-dx > drag.maxLeft) drag.maxLeft = -dx;
+      if (!drag.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        if (drag.axis === 'x') freezeSummaryScroll(true);
+      }
+      if (drag.axis !== 'x') return;
+      drag.moved = true;
+      e.preventDefault();
+      card.style.transform = `translateX(${dx}px)`;
+      card.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 280));
+    }, { passive: false, capture: true });
+    function endDrag(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const maxR = drag.maxRight;
+      const maxL = drag.maxLeft;
+      const moved = drag.moved;
+      drag = null;
+      freezeSummaryScroll(false);
+      card.classList.remove('dragging');
+      if (!moved) {
+        card.style.transform = 'translateX(0)';
+        card.style.opacity = '1';
+        return;
+      }
+      // Dominant direction by peak distance; same threshold both ways.
+      if (maxR >= SWIPE_MIN && maxR >= maxL) {
+        go(-1); // right → previous
+        return;
+      }
+      if (maxL >= SWIPE_MIN && maxL > maxR) {
+        go(1); // left → next
+        return;
+      }
+      card.style.transform = 'translateX(0)';
+      card.style.opacity = '1';
+    }
+    stage.addEventListener('pointerup', endDrag, true);
+    stage.addEventListener('pointercancel', endDrag, true);
+    // iOS: native scroll on .summary can ignore pointer preventDefault unless
+    // touchmove is non-passive once the gesture is locked horizontal.
+    stage.addEventListener('touchmove', (e) => {
+      if (!drag || drag.axis !== 'x') return;
+      e.preventDefault();
+    }, { passive: false, capture: true });
+
+
+    function boot(data) {
+      if (!data || !data.stories || !data.stories.length) throw new Error('empty stories');
+      state.stories = data.stories;
+      state.i = 0;
+      state.selected = new Set();
+      if (typeof restorePersistedState === 'function') restorePersistedState();
+      if (data.date) $('brand').textContent = 'Headlines deck · ' + String(data.date).replace(/^\d{4}-(\d{2})-(\d{2})$/, (_,m,d) => {
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return months[Number(m)-1] + ' ' + Number(d);
+      });
+      if (data.title) $('hint').textContent = data.title + ' · swipe or Go #';
+      if (data.note) $('selectedList').textContent = data.note;
+      const jumpTarget = parseJumpTarget();
+      if (jumpTarget) {
+        const idx = indexForNumber(jumpTarget);
+        if (idx >= 0) state.i = idx;
+      }
+      paintCard();
+    }
+
+
+    // --- Day switcher: base-relative (works at / on Netlify and /<repo>/ on GitHub Pages) ---
+    // siteBase(): site root path ending in '/', derived from location (strips /d/YYYY-MM-DD/...).
+    function siteBase() {
+      let p = location.pathname || '/';
+      const m = p.match(/^(.*\/)d\/\d{4}-\d{2}-\d{2}(\/.*)?$/);
+      if (m) return m[1];
+      return p.replace(/[^\/]*$/, '') || '/';
+    }
+    function siteUrl(rel) {
+      return siteBase() + String(rel || '').replace(/^\.?\//, '');
+    }
+
+    function formatDayLabel(iso, isLatest) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso || '';
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const short = months[Number(m[2]) - 1] + ' ' + Number(m[3]);
+      return isLatest ? ('Today · ' + short) : short;
+    }
+
+    function detectCurrentDayDate() {
+      if (INLINE_DATA && INLINE_DATA.date) return String(INLINE_DATA.date);
+      const m = location.pathname.match(/\/d\/(\d{4}-\d{2}-\d{2})\//);
+      return m ? m[1] : '';
+    }
+
+    async function initDaySwitcher() {
+      const sel = document.getElementById('daySelect');
+      if (!sel) return;
+      let days = [];
+      try {
+        const res = await fetch(siteUrl('days.json'), { cache: 'no-store' });
+        if (res.ok) days = await res.json();
+      } catch (_) {}
+      if (!Array.isArray(days) || !days.length) {
+        const d = detectCurrentDayDate();
+        if (d) {
+          days = [{ date: d, label: formatDayLabel(d, true), path: './', latest: true }];
+        } else {
+          sel.closest('.day-row')?.setAttribute('hidden', '');
+          return;
+        }
+      }
+      const current = detectCurrentDayDate();
+      sel.innerHTML = '';
+      days.forEach((entry, i) => {
+        const opt = document.createElement('option');
+        const isLatest = !!(entry.latest || i === 0);
+        // days.json paths are relative to the site base ('./' or 'd/DATE/'); legacy '/'-rooted ones also OK.
+        opt.value = siteUrl(entry.path || (isLatest ? './' : ('d/' + entry.date + '/')));
+        opt.textContent = entry.label || formatDayLabel(entry.date, isLatest);
+        opt.dataset.date = entry.date || '';
+        if (entry.date && entry.date === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      if (![...sel.options].some(o => o.selected) && sel.options.length) {
+        sel.options[0].selected = true;
+      }
+      sel.addEventListener('change', () => {
+        if (typeof savePersistedState === 'function') savePersistedState();
+        const path = sel.value || siteBase();
+        // Navigate to day's index; drop hash so jump deep-links don't carry over.
+        location.href = path;
+      });
+    }
+    initDaySwitcher();
+
+
+    // --- Section switcher: options built from the stories (contiguous source/section runs, digest order).
+    // Stories carrying a navGroup (e.g. the pinned "Coverage & consumer health" block) form ONE group
+    // regardless of source, labelled navLabel || NAV_LABELS[navGroup] || navGroup. Days without navGroup
+    // keep the plain source/section runs.
+    // Choosing a section jumps to that section's first story via goToNumber() (same as Go box / #N).
+    // "Titles" is always the last option: a compact, scrollable headline list of every story that day.
+    const SECTION_SHORT = { 'The Globe and Mail': 'Globe', 'The Wall Street Journal': 'WSJ', 'Financial Times': 'FT' };
+    const NAV_LABELS = { 'Coverage & consumer health': 'Coverage & consumer' };
+    const TITLES_VALUE = 'titles';
+    const HINT_CARDS = 'Swipe \u2190 / \u2192 \u00b7 Go # \u00b7 Brief me \u00b7 Copy list \u00b7 Clear';
+    const HINT_TITLES = 'Tap a headline to select \u00b7 Open to read the article \u00b7 Copy list \u00b7 Clear';
+    const sectionNav = { built: false, groups: [], byIndex: [], titlesMode: false, _titlesHooks: false };
+    function navGroupOf(s) { return String((s && s.navGroup) || '').trim(); }
+    function navLabelFor(s) {
+      const g = navGroupOf(s);
+      return String((s && s.navLabel) || '').trim() || NAV_LABELS[g] || g;
+    }
+    function sectionLabelFor(s) {
+      const sec = String((s && s.section) || '').trim();
+      const src = String((s && s.source) || '').trim();
+      const short = SECTION_SHORT[src] || src;
+      if (!sec) return short || 'Other';
+      if (!short) return sec;
+      const low = sec.toLowerCase();
+      if (low.includes(short.toLowerCase()) || low.includes(src.toLowerCase())) return sec;
+      return short + ' \u2014 ' + sec;
+    }
+    function sourceBadgeFor(s) {
+      const src = String((s && s.source) || '').trim();
+      return SECTION_SHORT[src] || src || '';
+    }
+    function storyNumber(s, i) {
+      if (s && s.digestN != null) return s.digestN;
+      if (s && s.n != null) return s.n;
+      return i + 1;
+    }
+    function ensureTitlesPane() {
+      let pane = document.getElementById('titlesPane');
+      if (pane) return pane;
+      pane = document.createElement('div');
+      pane.id = 'titlesPane';
+      pane.className = 'titles-pane';
+      pane.setAttribute('hidden', '');
+      pane.setAttribute('aria-label', 'Headline titles');
+      const stageEl = document.getElementById('stage');
+      if (stageEl && stageEl.parentNode) stageEl.parentNode.insertBefore(pane, stageEl.nextSibling);
+      else document.querySelector('.app')?.appendChild(pane);
+      return pane;
+    }
+    function titleRowFor(s, i) {
+      const n = s && s.n;
+      const num = storyNumber(s, i);
+      const row = document.createElement('div');
+      row.className = 'titles-row';
+      row.dataset.n = String(n);
+      row.setAttribute('role', 'checkbox');
+      row.setAttribute('tabindex', '0');
+      row.setAttribute('aria-checked', 'false');
+      const mark = document.createElement('span');
+      mark.className = 'titles-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      const numEl = document.createElement('span');
+      numEl.className = 'titles-num';
+      numEl.textContent = '#' + num;
+      const head = document.createElement('span');
+      head.className = 'titles-headline';
+      head.textContent = (s && s.headline) || '';
+      const badge = document.createElement('span');
+      badge.className = 'titles-badge';
+      const badgeBits = [];
+      const src = sourceBadgeFor(s);
+      if (src) badgeBits.push(src);
+      if (s && s.opinion) badgeBits.push('Op');
+      badge.textContent = badgeBits.join(' \u00b7 ');
+      if (!badge.textContent) badge.hidden = true;
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'titles-open';
+      open.setAttribute('aria-label', 'Open article in a new tab');
+      open.title = 'Open article';
+      open.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.2 3h6.8v6.8h-1.6V5.73L4.53 12.6l-1.13-1.13 6.87-6.87H6.2V3z"/></svg>';
+      open.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (s && s.url) openExternal(s.url, e);
+        else toast('No link for this story');
+      });
+      row.appendChild(mark);
+      row.appendChild(numEl);
+      row.appendChild(head);
+      row.appendChild(badge);
+      row.appendChild(open);
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.titles-open')) return;
+        toggleBrief(n);
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.target.closest('.titles-open')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleBrief(n);
+        }
+      });
+      return row;
+    }
+    function renderTitlesList() {
+      const pane = ensureTitlesPane();
+      pane.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      const groups = sectionNav.groups || [];
+      groups.forEach((g, gi) => {
+        const h = document.createElement('div');
+        h.className = 'titles-h';
+        h.textContent = g.label || 'Section';
+        frag.appendChild(h);
+        const end = groups[gi + 1] ? groups[gi + 1].start : state.stories.length;
+        for (let i = g.start; i < end; i++) frag.appendChild(titleRowFor(state.stories[i], i));
+      });
+      pane.appendChild(frag);
+      syncTitlesSelection();
+      pane.scrollTop = 0;
+    }
+    function syncTitlesSelection() {
+      const pane = document.getElementById('titlesPane');
+      if (pane && !pane.hidden) {
+        pane.querySelectorAll('.titles-row').forEach((row) => {
+          const on = state.selected.has(Number(row.dataset.n));
+          row.classList.toggle('is-selected', on);
+          row.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+      if (sectionNav.titlesMode) updateTitlesChrome();
+    }
+    function updateTitlesChrome() {
+      if (!sectionNav.titlesMode) return;
+      const total = state.stories.length;
+      const nSel = state.selected.size;
+      const fill = $('progressFill');
+      const lab = $('progressLabel');
+      if (fill) fill.style.width = '100%';
+      if (lab) lab.textContent = nSel ? ('Titles \u00b7 ' + total + ' \u00b7 ' + nSel + ' selected') : ('Titles \u00b7 ' + total);
+      document.title = 'Titles \u00b7 Headlines';
+      const hint = $('hint');
+      if (hint) hint.textContent = HINT_TITLES;
+    }
+    function enterTitlesView() {
+      sectionNav.titlesMode = true;
+      const sel = document.getElementById('sectionSelect');
+      if (sel) sel.value = TITLES_VALUE;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.setAttribute('hidden', '');
+      const pane = ensureTitlesPane();
+      pane.removeAttribute('hidden');
+      document.body.classList.add('titles-mode');
+      renderTitlesList();
+      updateTitlesChrome();
+    }
+    function exitTitlesView() {
+      if (!sectionNav.titlesMode) return;
+      sectionNav.titlesMode = false;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.removeAttribute('hidden');
+      const pane = document.getElementById('titlesPane');
+      if (pane) pane.setAttribute('hidden', '');
+      document.body.classList.remove('titles-mode');
+      const hint = $('hint');
+      if (hint) hint.textContent = HINT_CARDS;
+    }
+    function hookTitlesIntoDeck() {
+      if (sectionNav._titlesHooks) return;
+      sectionNav._titlesHooks = true;
+      if (typeof updateChrome === 'function') {
+        const _updateChrome = updateChrome;
+        updateChrome = function() {
+          if (sectionNav.titlesMode) {
+            if (typeof syncSectionSelect === 'function') syncSectionSelect();
+            renderSelected();
+            if (typeof savePersistedState === 'function') savePersistedState();
+            updateTitlesChrome();
+            return;
+          }
+          return _updateChrome.apply(this, arguments);
+        };
+      }
+      if (typeof go === 'function') {
+        const _go = go;
+        go = function(delta) {
+          if (sectionNav.titlesMode) return;
+          return _go.apply(this, arguments);
+        };
+      }
+      if (typeof goToNumber === 'function') {
+        const _goToNumber = goToNumber;
+        goToNumber = function(num, opts) {
+          if (sectionNav.titlesMode) exitTitlesView();
+          return _goToNumber.call(this, num, opts);
+        };
+      }
+    }
+    function buildSectionSelect() {
+      const sel = document.getElementById('sectionSelect');
+      if (!sel || !state.stories.length) return false;
+      hookTitlesIntoDeck();
+      const groups = [];
+      const byIndex = [];
+      let prevKey = null;
+      state.stories.forEach((s, i) => {
+        const nav = navGroupOf(s);
+        const key = nav ? ('\u0002nav\u0001' + nav)
+          : (String((s && s.source) || '') + '\u0001' + String((s && s.section) || ''));
+        if (key !== prevKey) {
+          groups.push({ label: nav ? navLabelFor(s) : sectionLabelFor(s), start: i, first: storyNumber(s, i), last: storyNumber(s, i) });
+          prevKey = key;
+        }
+        const g = groups[groups.length - 1];
+        g.last = storyNumber(s, i);
+        byIndex.push(groups.length - 1);
+      });
+      sel.innerHTML = '';
+      groups.forEach((g, gi) => {
+        const opt = document.createElement('option');
+        opt.value = String(gi);
+        opt.textContent = g.label + ' (' + (g.first === g.last ? g.first : (g.first + '\u2013' + g.last)) + ')';
+        sel.appendChild(opt);
+      });
+      const titlesOpt = document.createElement('option');
+      titlesOpt.value = TITLES_VALUE;
+      titlesOpt.textContent = 'Titles';
+      sel.appendChild(titlesOpt);
+      sectionNav.groups = groups;
+      sectionNav.byIndex = byIndex;
+      sectionNav.built = true;
+      const bar = sel.closest('.section-bar');
+      if (bar) bar.removeAttribute('hidden');
+      sel.addEventListener('change', () => {
+        const val = sel.value;
+        sel.blur();
+        if (val === TITLES_VALUE) {
+          enterTitlesView();
+          return;
+        }
+        if (sectionNav.titlesMode) exitTitlesView();
+        const g = sectionNav.groups[Number(val)];
+        if (!g) return;
+        if (!goToNumber(g.first, { silent: true })) {
+          // Fallback: index-in-place if the number lookup fails
+          state.i = g.start;
+          paintCard();
+        }
+      });
+      // Keep arrow / letter keys inside the select from also driving the deck shortcuts.
+      sel.addEventListener('keydown', (e) => e.stopPropagation());
+      return true;
+    }
+    function syncSectionSelect() {
+      if (!sectionNav.built && !buildSectionSelect()) return;
+      const sel = document.getElementById('sectionSelect');
+      if (!sel) return;
+      if (sectionNav.titlesMode) {
+        if (sel.value !== TITLES_VALUE) sel.value = TITLES_VALUE;
+        return;
+      }
+      const gi = sectionNav.byIndex[state.i];
+      if (gi != null && sel.value !== String(gi)) sel.value = String(gi);
+    }
+    try { boot(INLINE_DATA); }
+    catch (err) {
+      $('hint').textContent = String(err.message || err);
+    }
+  </script>
+</body>
+</html>
