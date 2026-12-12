@@ -1,21 +1,21 @@
 [
   {
-    "date": "2026-12-11",
-    "label": "Today \u00b7 Dec 11",
+    "date": "2026-12-12",
+    "label": "Today \u00b7 Dec 12",
     "path": "./",
-    "stories": 172,
+    "stories": 158,
     "latest": true
+  },
+  {
+    "date": "2026-12-11",
+    "label": "Dec 11",
+    "path": "d/2026-12-11/",
+    "stories": 172
   },
   {
     "date": "2026-12-10",
     "label": "Dec 10",
     "path": "d/2026-12-10/",
     "stories": 151
-  },
-  {
-    "date": "2026-12-09",
-    "label": "Dec 9",
-    "path": "d/2026-12-09/",
-    "stories": 133
   }
 ]
