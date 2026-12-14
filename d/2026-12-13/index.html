@@ -490,6 +490,95 @@
     .titles-open:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
 
 
+
+    /* Briefs view — detailed briefs grouped by digest date, last option in the section dropdown */
+    .briefs-pane {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      background: #f1f5f9;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .briefs-pane:not([hidden]) { display: block; }
+    body.briefs-mode .app { height: 100%; max-height: 100dvh; overflow: hidden; }
+    body.briefs-mode #stage, body.briefs-mode #titlesPane { display: none !important; }
+    body.briefs-mode .dock .ghost { display: none; }
+    body.briefs-mode .dock .primary { flex: 1 1 auto; }
+    @media (min-width: 720px) {
+      body.briefs-mode .app { max-width: 860px; }
+    }
+    .briefs-filter {
+      position: sticky; top: 0; z-index: 2;
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+    }
+    .briefs-filter label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted); flex: 0 0 auto;
+    }
+    #briefsDateSelect {
+      flex: 1 1 auto; min-width: 0; max-width: 360px;
+      min-height: 38px; padding: 6px 10px;
+      font: inherit; font-size: 14px; font-weight: 600;
+      color: var(--text); background: #fff;
+      border: 1px solid var(--line); border-radius: 10px;
+      touch-action: manipulation;
+    }
+    .briefs-empty { padding: 24px 16px; color: var(--muted); font-size: 14px; text-align: center; }
+    .briefs-group-h {
+      padding: 12px 14px 4px;
+      font-size: 12px; font-weight: 750; letter-spacing: 0.03em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .brief-card {
+      margin: 8px 10px 12px;
+      padding: 14px 14px 12px;
+      background: var(--card, #fff);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .brief-title {
+      margin: 0 0 8px;
+      font-size: 16px; font-weight: 750; line-height: 1.35;
+      letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
+    }
+    .brief-title a { color: var(--accent, #1d4ed8); text-decoration: none; }
+    .brief-title a:hover { text-decoration: underline; }
+    .brief-warn { font-weight: 400; }
+    .brief-more-links { margin: -4px 0 8px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+    .brief-more-links a { color: var(--accent, #1d4ed8); }
+    .brief-body, .brief-list {
+      margin: 0 0 10px;
+      font-size: 15px; line-height: 1.55;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .brief-list { padding-left: 20px; }
+    .brief-body a, .brief-list a, .brief-relevance a { color: var(--accent, #1d4ed8); }
+    .brief-relevance {
+      margin: 10px 0 0;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      font-size: 14px; line-height: 1.5;
+      color: var(--soft, var(--text));
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 720px) {
+      .brief-card { margin: 10px 16px 14px; padding: 18px 20px 14px; }
+      .brief-title { font-size: 18px; }
+      .brief-body, .brief-list { font-size: 16px; }
+    }
+
   </style>
 </head>
 <body>
@@ -1382,6 +1471,380 @@
       const gi = sectionNav.byIndex[state.i];
       if (gi != null && sel.value !== String(gi)) sel.value = String(gi);
     }
+
+    // --- Briefs view (added 2026-12-14): "Briefs" option after "Titles" in the Section dropdown. ---
+    // Shows the detailed briefs YEM requested, loaded from <site root>/briefs.json (kept across days,
+    // not tied to the 3-day story archive). Grouped by digest date, newest first, with a date filter
+    // (defaults to the latest date that has briefs; "All dates" shows every date).
+    const BRIEFS_VALUE = 'briefs';
+    const HINT_BRIEFS = 'Briefs by digest date \u00b7 Tap a title to open the article';
+    const briefsNav = { mode: false, data: null, loading: null, date: null, hooks: false };
+
+    function briefsSiteUrl(rel) {
+      if (typeof siteUrl === 'function') return siteUrl(rel);
+      return String(rel || '');
+    }
+    function briefsDateLabel(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso || '';
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      let wd = '';
+      try {
+        wd = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ';
+      } catch (_) {}
+      return wd + months[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1];
+    }
+    function briefsDates() {
+      const set = new Set();
+      (briefsNav.data || []).forEach((b) => { if (b && b.date) set.add(String(b.date)); });
+      return [...set].sort().reverse();
+    }
+    function briefsInline(text, parent) {
+      // Minimal markdown: **bold** and [label](https://...) links; everything else as plain text.
+      const re = /\*\*([\s\S]+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+      let last = 0;
+      let m;
+      const s = String(text || '');
+      while ((m = re.exec(s))) {
+        if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
+        if (m[1] != null) {
+          const st = document.createElement('strong');
+          briefsInline(m[1], st);
+          parent.appendChild(st);
+        } else {
+          const a = document.createElement('a');
+          a.href = m[3];
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = m[2];
+          parent.appendChild(a);
+        }
+        last = m.index + m[0].length;
+      }
+      if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
+    }
+    function briefsBodyNodes(body) {
+      const frag = document.createDocumentFragment();
+      const lines = String(body || '').split('\n');
+      let para = [];
+      let list = null;
+      const flush = () => {
+        if (!para.length) return;
+        const p = document.createElement('p');
+        p.className = 'brief-body';
+        para.forEach((l, i) => {
+          if (i) p.appendChild(document.createElement('br'));
+          briefsInline(l, p);
+        });
+        frag.appendChild(p);
+        para = [];
+      };
+      lines.forEach((raw) => {
+        const l = raw.trim();
+        if (!l) { flush(); list = null; return; }
+        const bm = l.match(/^[-\u2022*]\s+(.*)$/);
+        if (bm && !/^\*\*/.test(l)) {
+          flush();
+          if (!list) { list = document.createElement('ul'); list.className = 'brief-list'; frag.appendChild(list); }
+          const li = document.createElement('li');
+          briefsInline(bm[1], li);
+          list.appendChild(li);
+          return;
+        }
+        list = null;
+        para.push(l);
+      });
+      flush();
+      return frag;
+    }
+    function briefCard(b) {
+      const card = document.createElement('article');
+      card.className = 'brief-card';
+      card.dataset.date = String(b.date || '');
+      card.dataset.number = String(b.number_label || b.number || '');
+      const h = document.createElement('h3');
+      h.className = 'brief-title';
+      const numLabel = String(b.number_label || b.number || '');
+      const dayPrefix = b.day_prefix ? (b.day_prefix + ' #') : '';
+      let text = dayPrefix + numLabel + '. ' + String(b.title || '');
+      if (b.source) text += ' (' + b.source + ')';
+      if (b.partial_flag) {
+        const w = document.createElement('span');
+        w.className = 'brief-warn';
+        w.title = 'Partial source';
+        w.textContent = '\u26a0\ufe0f ';
+        h.appendChild(w);
+      }
+      const links = Array.isArray(b.links) && b.links.length ? b.links : (b.url ? [b.url] : []);
+      if (links.length) {
+        const a = document.createElement('a');
+        a.href = links[0];
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'brief-link';
+        a.textContent = text;
+        h.appendChild(a);
+      } else {
+        h.textContent = (h.textContent || '') + text;
+      }
+      card.appendChild(h);
+      if (links.length > 1) {
+        const more = document.createElement('div');
+        more.className = 'brief-more-links';
+        links.slice(1).forEach((u, i) => {
+          const a = document.createElement('a');
+          a.href = u;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = 'link ' + (i + 2);
+          more.appendChild(a);
+        });
+        card.appendChild(more);
+      }
+      card.appendChild(briefsBodyNodes(b.body));
+      if (b.relevance) {
+        const r = document.createElement('p');
+        r.className = 'brief-relevance';
+        const lab = document.createElement('strong');
+        lab.textContent = 'Relevance: ';
+        r.appendChild(lab);
+        briefsInline(String(b.relevance).replace(/^Relevance:\s*/i, ''), r);
+        card.appendChild(r);
+      }
+      return card;
+    }
+    function ensureBriefsPane() {
+      let pane = document.getElementById('briefsPane');
+      if (pane) return pane;
+      pane = document.createElement('div');
+      pane.id = 'briefsPane';
+      pane.className = 'briefs-pane';
+      pane.setAttribute('hidden', '');
+      pane.setAttribute('aria-label', 'Detailed briefs');
+      const titles = document.getElementById('titlesPane');
+      const stageEl = document.getElementById('stage');
+      if (titles && titles.parentNode) titles.parentNode.insertBefore(pane, titles.nextSibling);
+      else if (stageEl && stageEl.parentNode) stageEl.parentNode.insertBefore(pane, stageEl.nextSibling);
+      else document.querySelector('.app')?.appendChild(pane);
+      return pane;
+    }
+    function renderBriefsPane() {
+      const pane = ensureBriefsPane();
+      pane.innerHTML = '';
+      if (!briefsNav.data) {
+        const msg = document.createElement('div');
+        msg.className = 'briefs-empty';
+        msg.textContent = briefsNav.error ? 'Could not load briefs. Pull to refresh or try again later.' : 'Loading briefs\u2026';
+        pane.appendChild(msg);
+        return;
+      }
+      const dates = briefsDates();
+      if (!dates.length) {
+        const msg = document.createElement('div');
+        msg.className = 'briefs-empty';
+        msg.textContent = 'No briefs published yet.';
+        pane.appendChild(msg);
+        return;
+      }
+      if (briefsNav.date !== 'all' && !dates.includes(briefsNav.date)) briefsNav.date = dates[0];
+      const bar = document.createElement('div');
+      bar.className = 'briefs-filter';
+      const lab = document.createElement('label');
+      lab.setAttribute('for', 'briefsDateSelect');
+      lab.textContent = 'Briefs date';
+      const sel = document.createElement('select');
+      sel.id = 'briefsDateSelect';
+      sel.setAttribute('aria-label', 'Filter briefs by digest date');
+      dates.forEach((d) => {
+        const o = document.createElement('option');
+        o.value = d;
+        const n = briefsNav.data.filter((b) => String(b.date) === d).length;
+        o.textContent = briefsDateLabel(d) + ' (' + n + ')';
+        sel.appendChild(o);
+      });
+      const all = document.createElement('option');
+      all.value = 'all';
+      all.textContent = 'All dates (' + briefsNav.data.length + ')';
+      sel.appendChild(all);
+      sel.value = briefsNav.date;
+      sel.addEventListener('change', () => {
+        briefsNav.date = sel.value;
+        sel.blur();
+        renderBriefsPane();
+        pane.scrollTop = 0;
+      });
+      sel.addEventListener('keydown', (e) => e.stopPropagation());
+      bar.appendChild(lab);
+      bar.appendChild(sel);
+      pane.appendChild(bar);
+
+      const show = briefsNav.date === 'all' ? dates : [briefsNav.date];
+      show.forEach((d) => {
+        const items = briefsNav.data.filter((b) => String(b.date) === d)
+          .slice().sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+        const sec = document.createElement('section');
+        sec.className = 'briefs-group';
+        sec.dataset.date = d;
+        const gh = document.createElement('div');
+        gh.className = 'briefs-group-h';
+        gh.textContent = 'Digest ' + briefsDateLabel(d) + ' \u00b7 ' + items.length + (items.length === 1 ? ' brief' : ' briefs');
+        sec.appendChild(gh);
+        items.forEach((b) => sec.appendChild(briefCard(b)));
+        pane.appendChild(sec);
+      });
+      updateBriefsChrome();
+    }
+    function loadBriefsData(force) {
+      if (briefsNav.data && !force) return Promise.resolve(briefsNav.data);
+      if (briefsNav.loading && !force) return briefsNav.loading;
+      briefsNav.error = false;
+      briefsNav.loading = fetch(briefsSiteUrl('briefs.json'), { cache: 'no-store' })
+        .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then((json) => {
+          const arr = Array.isArray(json) ? json : (json && Array.isArray(json.briefs) ? json.briefs : []);
+          briefsNav.data = arr.filter((b) => b && b.date);
+          briefsNav.loading = null;
+          return briefsNav.data;
+        })
+        .catch(() => {
+          briefsNav.error = true;
+          briefsNav.loading = null;
+          briefsNav.data = null;
+          return null;
+        });
+      return briefsNav.loading;
+    }
+    function updateBriefsChrome() {
+      if (!briefsNav.mode) return;
+      const fill = $('progressFill');
+      const lab = $('progressLabel');
+      if (fill) fill.style.width = '100%';
+      const n = briefsNav.data ? briefsNav.data.length : 0;
+      if (lab) lab.textContent = briefsNav.data ? ('Briefs \u00b7 ' + n) : 'Briefs';
+      document.title = 'Briefs \u00b7 Headlines';
+      const hint = $('hint');
+      if (hint) hint.textContent = HINT_BRIEFS;
+    }
+    function enterBriefsView() {
+      if (typeof sectionNav !== 'undefined' && sectionNav.titlesMode && typeof exitTitlesView === 'function') exitTitlesView();
+      briefsNav.mode = true;
+      const sel = document.getElementById('sectionSelect');
+      if (sel) sel.value = BRIEFS_VALUE;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.setAttribute('hidden', '');
+      const pane = ensureBriefsPane();
+      pane.removeAttribute('hidden');
+      document.body.classList.add('briefs-mode');
+      renderBriefsPane();
+      updateBriefsChrome();
+      loadBriefsData(true).then(() => {
+        if (!briefsNav.mode) return;
+        renderBriefsPane();
+        updateBriefsChrome();
+      });
+    }
+    function exitBriefsView() {
+      if (!briefsNav.mode) return;
+      briefsNav.mode = false;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.removeAttribute('hidden');
+      const pane = document.getElementById('briefsPane');
+      if (pane) pane.setAttribute('hidden', '');
+      document.body.classList.remove('briefs-mode');
+      const hint = $('hint');
+      if (hint) hint.textContent = (typeof HINT_CARDS === 'string') ? HINT_CARDS : hint.textContent;
+      // The caller (dropdown change / goToNumber / Titles) repaints chrome afterwards. Do not call
+      // updateChrome() here: syncSectionSelect() would reset the dropdown to the card's section.
+    }
+    function addBriefsOption() {
+      const sel = document.getElementById('sectionSelect');
+      if (!sel) return;
+      if (![...sel.options].some((o) => o.value === BRIEFS_VALUE)) {
+        const opt = document.createElement('option');
+        opt.value = BRIEFS_VALUE;
+        opt.textContent = 'Briefs';
+        sel.appendChild(opt); // after "Titles", which stays second-to-last
+      }
+      if (briefsNav.mode && sel.value !== BRIEFS_VALUE) sel.value = BRIEFS_VALUE;
+    }
+    function hookBriefsIntoDeck() {
+      if (briefsNav.hooks) return;
+      briefsNav.hooks = true;
+      const sel = document.getElementById('sectionSelect');
+      if (sel) {
+        sel.addEventListener('change', () => {
+          if (sel.value === BRIEFS_VALUE) enterBriefsView();
+          else if (briefsNav.mode) exitBriefsView();
+        });
+      }
+      if (typeof buildSectionSelect === 'function') {
+        const _build = buildSectionSelect;
+        buildSectionSelect = function() {
+          const r = _build.apply(this, arguments);
+          addBriefsOption();
+          return r;
+        };
+      }
+      if (typeof syncSectionSelect === 'function') {
+        const _sync = syncSectionSelect;
+        syncSectionSelect = function() {
+          if (briefsNav.mode) {
+            addBriefsOption();
+            const s = document.getElementById('sectionSelect');
+            if (s && s.value !== BRIEFS_VALUE) s.value = BRIEFS_VALUE;
+            return;
+          }
+          return _sync.apply(this, arguments);
+        };
+      }
+      if (typeof updateChrome === 'function') {
+        const _uc = updateChrome;
+        updateChrome = function() {
+          if (briefsNav.mode) { updateBriefsChrome(); return; }
+          return _uc.apply(this, arguments);
+        };
+      }
+      if (typeof go === 'function') {
+        const _go = go;
+        go = function(delta) {
+          if (briefsNav.mode) return;
+          return _go.apply(this, arguments);
+        };
+      }
+      if (typeof goToNumber === 'function') {
+        const _gtn = goToNumber;
+        goToNumber = function(num, opts) {
+          if (briefsNav.mode) exitBriefsView();
+          return _gtn.call(this, num, opts);
+        };
+      }
+      if (typeof enterTitlesView === 'function') {
+        const _etv = enterTitlesView;
+        enterTitlesView = function() {
+          if (briefsNav.mode) exitBriefsView();
+          return _etv.apply(this, arguments);
+        };
+      }
+      // Don't let deck shortcuts (space/b = select story) fire while reading briefs.
+      window.addEventListener('keydown', (e) => {
+        if (!briefsNav.mode) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+        if (e.key === ' ' || e.key === 'b' || e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'j' || e.key === 'k') {
+          e.stopImmediatePropagation();
+          if (e.key === ' ') e.preventDefault();
+        }
+      }, true);
+      addBriefsOption();
+      // Deep link: .../#briefs or .../#briefs-YYYY-MM-DD opens the Briefs view directly.
+      const h = (location.hash || '').replace(/^#/, '');
+      const hm = h.match(/^briefs(?:-(\d{4}-\d{2}-\d{2}))?$/);
+      if (hm) {
+        if (hm[1]) briefsNav.date = hm[1];
+        enterBriefsView();
+      }
+    }
+    hookBriefsIntoDeck();
+
     try { boot(INLINE_DATA); }
     catch (err) {
       $('hint').textContent = String(err.message || err);
