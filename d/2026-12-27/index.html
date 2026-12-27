@@ -1,0 +1,1856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3f5f9" />
+  <title>Headlines deck</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --bg-glow: #e8eef8;
+      --card: #ffffff;
+      --line: rgba(15, 23, 42, 0.10);
+      --text: #0f172a;
+      --soft: #334155;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --good: #dcfce7;
+      --good-text: #166534;
+      --shadow: 0 14px 40px rgba(15,23,42,0.12);
+      --radius: 26px;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-t: env(safe-area-inset-top, 0px);
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow-x: hidden;
+      font-family: var(--font);
+      color: var(--text);
+      background:
+        radial-gradient(900px 480px at 50% -8%, var(--bg-glow) 0%, transparent 55%),
+        var(--bg);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: calc(10px + var(--safe-t)) 12px calc(12px + var(--safe-b));
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 4px;
+    }
+    .brand {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .progress-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+    .progress-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .progress-bar {
+      width: 112px; height: 4px; border-radius: 999px;
+      background: rgba(15,23,42,0.08); overflow: hidden;
+    }
+    .progress-bar i {
+      display: block; height: 100%; width: 0%;
+      background: var(--accent);
+      border-radius: 999px; transition: width .2s ease;
+    }
+    .stage {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      /* none: claim horizontal swipes both ways; browser edge-back won't steal them */
+      touch-action: none;
+      user-select: none;
+      overscroll-behavior-x: none;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      height: min(78vh, 680px);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+      will-change: transform;
+    }
+    .card.dragging { transition: none; }
+    .card-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .source-block { min-width: 0; flex: 1; }
+    .source {
+      margin: 0;
+      font-size: clamp(18px, 5vw, 22px);
+      line-height: 1.1;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+    .section-row {
+      margin-top: 4px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .section-line {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .author {
+      flex: 0 1 auto;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 48%;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .digest {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
+      white-space: nowrap;
+    }
+    .headline {
+      margin: 4px 0 0;
+      font-size: clamp(20px, 5.4vw, 26px);
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      font-weight: 750;
+    }
+    .summary {
+      margin: 0;
+      font-size: clamp(15px, 3.8vw, 17px);
+      line-height: 1.5;
+      color: var(--soft);
+      /* vertical scroll only; horizontal stays free for deck swipe */
+      overflow-x: hidden;
+      overflow-y: auto;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+      min-height: 0;
+      padding-right: 2px;
+    }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 5px 9px; border-radius: 8px;
+      background: rgba(15,23,42,0.05); color: var(--muted);
+    }
+    .pill.opinion { background: #fff7ed; color: #c2410c; }
+    .pill.featured { background: var(--accent-soft); color: #1d4ed8; }
+    .pill.selected { background: var(--good); color: var(--good-text); }
+    .open {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 14px; font-weight: 650; padding: 2px 0;
+      color: var(--accent); text-decoration: none;
+    }
+    .actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px;
+    }
+    .actions button {
+      appearance: none; border: 0; cursor: pointer;
+      border-radius: 16px; padding: 14px 12px;
+      font-size: 15px; font-weight: 650; color: var(--text);
+      background: rgba(15,23,42,0.05);
+    }
+    .actions button.good { background: var(--good); color: var(--good-text); }
+    .actions button.good.on { outline: 2px solid #86efac; }
+    .actions button:active { transform: scale(0.98); }
+    .hint {
+      text-align: center; color: var(--muted); font-size: 12px; min-height: 16px;
+      padding: 0 8px;
+    }
+    .dock {
+      display: grid; gap: 8px;
+      padding: 10px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(15,23,42,0.08);
+    }
+    .dock-row { display: flex; gap: 10px; align-items: stretch; }
+    .dock button { flex: 1; padding: 12px 10px; border-radius: 14px; font-size: 14px; font-weight: 650; border: 0; cursor: pointer; }
+    .dock .primary { background: var(--accent); color: #fff; }
+    .dock .ghost {
+      background: rgba(15,23,42,0.06); border: 1px solid var(--line);
+      color: var(--text); flex: 0 0 auto;
+      min-width: 72px; min-height: 56px;
+      padding: 14px 18px;
+      font-size: 28px; line-height: 1;
+      font-weight: 700;
+    }
+    .selected-list { max-height: 64px; overflow: auto; font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+    .selected-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .selected-row .selected-list { flex: 1; min-width: 0; }
+    .selected-row .clear {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 650;
+      border: 0;
+      cursor: pointer;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--soft);
+      white-space: nowrap;
+      min-height: 36px;
+    }
+    .selected-row .clear:active { transform: scale(0.97); }
+    .selected-row .clear:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(28px + var(--safe-b));
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a; color: #fff; border: 1px solid rgba(15,23,42,0.2);
+      padding: 10px 14px; border-radius: 12px; font-size: 13px;
+      max-width: min(90vw, 420px); text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .jump {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 2px;
+    }
+    .jump label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .jump input {
+      width: 52px; appearance: textfield;
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 5px 8px; font-size: 13px; font-weight: 650;
+      font-variant-numeric: tabular-nums; text-align: center;
+      background: #fff; color: var(--text);
+    }
+    .jump input::-webkit-outer-spin-button,
+    .jump input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .jump button {
+      appearance: none; border: 0; cursor: pointer;
+      border-radius: 10px; padding: 5px 10px;
+      font-size: 12px; font-weight: 700;
+      background: var(--accent-soft); color: #1d4ed8;
+    }
+    .jump button:active { transform: scale(0.97); }
+
+    /* Day switcher — compact, mobile-tappable, no swipe steal */
+    .header-left { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .day-row {
+      display: flex; align-items: center; gap: 6px;
+      touch-action: manipulation;
+    }
+    .day-row label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+      flex: 0 0 auto;
+    }
+    #daySelect {
+      appearance: none; -webkit-appearance: none;
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 30px 8px 10px;
+      min-height: 40px; max-width: min(180px, 48vw);
+      font-size: 13px; font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      background-color: #fff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M1.4 1.2L6 5.6l4.6-4.4 1.2 1.3L6 8 0.2 2.5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px 8px;
+      color: var(--text);
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    #daySelect:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+
+    /* Section switcher — full-width row in the top bar (wraps under Days / Go) */
+    header { flex-wrap: wrap; row-gap: 6px; }
+    .section-bar {
+      flex: 1 0 100%; min-width: 0;
+      display: flex; align-items: center; gap: 6px;
+      touch-action: manipulation;
+    }
+    .section-bar label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+      flex: 0 0 auto;
+    }
+    #sectionSelect {
+      appearance: none; -webkit-appearance: none;
+      flex: 1 1 auto; min-width: 0; width: 100%;
+      border: 1px solid var(--line); border-radius: 10px;
+      padding: 6px 28px 6px 10px;
+      min-height: 36px;
+      font-size: 13px; font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background-color: #fff;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M1.4 1.2L6 5.6l4.6-4.4 1.2 1.3L6 8 0.2 2.5z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px 8px;
+      color: var(--text);
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    #sectionSelect:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+
+    /* Card: no section label — author row left-aligned, full width */
+    .section-row { justify-content: flex-start; }
+    .section-row .author { flex: 1 1 auto; min-width: 0; max-width: 100%; text-align: left; }
+
+    /* Globe: author in opinion-tab / meta pill row */
+    .pill.author-pill {
+      text-transform: none;
+      letter-spacing: 0.01em;
+      font-weight: 650;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--soft);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+
+    /* Titles view — compact headline scan, last option in the section dropdown */
+    .titles-pane {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .titles-pane:not([hidden]) { display: block; }
+    body.titles-mode .app {
+      height: 100%;
+      max-height: 100dvh;
+      overflow: hidden;
+    }
+    body.titles-mode #stage { display: none !important; }
+    body.titles-mode .dock .ghost { display: none; }
+    body.titles-mode .dock .primary { flex: 1 1 auto; }
+    @media (min-width: 720px) {
+      body.titles-mode .app { max-width: 680px; }
+    }
+    .titles-h {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 10px 12px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+    }
+    .titles-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      width: 100%;
+      margin: 0;
+      padding: 10px 8px 10px 12px;
+      min-height: 48px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .titles-row:last-child { border-bottom: 0; }
+    .titles-row:active { background: rgba(15, 23, 42, 0.04); }
+    .titles-row.is-selected { background: var(--good); }
+    .titles-row:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: -2px; }
+    .titles-mark {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      border-radius: 999px;
+      border: 2px solid rgba(15, 23, 42, 0.18);
+      background: #fff;
+    }
+    .titles-row.is-selected .titles-mark {
+      border-color: #166534;
+      background: #166534;
+      box-shadow: inset 0 0 0 3px var(--good);
+    }
+    .titles-num {
+      flex: 0 0 auto;
+      min-width: 2.5em;
+      margin-top: 1px;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .titles-row.is-selected .titles-num { color: var(--good-text); }
+    .titles-headline {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+    .titles-badge {
+      flex: 0 1 auto;
+      max-width: 76px;
+      margin-top: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .titles-open {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      margin: -4px 0 -4px 0;
+      padding: 0;
+      border: 0;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.05);
+      color: var(--accent);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .titles-open:active { transform: scale(0.96); background: var(--accent-soft); }
+    .titles-open:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+
+
+    /* Briefs view — detailed briefs grouped by digest date, last option in the section dropdown */
+    .briefs-pane {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      background: #f1f5f9;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .briefs-pane:not([hidden]) { display: block; }
+    body.briefs-mode .app { height: 100%; max-height: 100dvh; overflow: hidden; }
+    body.briefs-mode #stage, body.briefs-mode #titlesPane { display: none !important; }
+    body.briefs-mode .dock .ghost { display: none; }
+    body.briefs-mode .dock .primary { flex: 1 1 auto; }
+    @media (min-width: 720px) {
+      body.briefs-mode .app { max-width: 860px; }
+    }
+    .briefs-filter {
+      position: sticky; top: 0; z-index: 2;
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+    }
+    .briefs-filter label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted); flex: 0 0 auto;
+    }
+    #briefsDateSelect {
+      flex: 1 1 auto; min-width: 0; max-width: 360px;
+      min-height: 38px; padding: 6px 10px;
+      font: inherit; font-size: 14px; font-weight: 600;
+      color: var(--text); background: #fff;
+      border: 1px solid var(--line); border-radius: 10px;
+      touch-action: manipulation;
+    }
+    .briefs-empty { padding: 24px 16px; color: var(--muted); font-size: 14px; text-align: center; }
+    .briefs-group-h {
+      padding: 12px 14px 4px;
+      font-size: 12px; font-weight: 750; letter-spacing: 0.03em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .brief-card {
+      margin: 8px 10px 12px;
+      padding: 14px 14px 12px;
+      background: var(--card, #fff);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .brief-title {
+      margin: 0 0 8px;
+      font-size: 16px; font-weight: 750; line-height: 1.35;
+      letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
+    }
+    .brief-title a { color: var(--accent, #1d4ed8); text-decoration: none; }
+    .brief-title a:hover { text-decoration: underline; }
+    .brief-warn { font-weight: 400; }
+    .brief-more-links { margin: -4px 0 8px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+    .brief-more-links a { color: var(--accent, #1d4ed8); }
+    .brief-body, .brief-list {
+      margin: 0 0 10px;
+      font-size: 15px; line-height: 1.55;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .brief-list { padding-left: 20px; }
+    .brief-body a, .brief-list a, .brief-relevance a { color: var(--accent, #1d4ed8); }
+    .brief-relevance {
+      margin: 10px 0 0;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      font-size: 14px; line-height: 1.5;
+      color: var(--soft, var(--text));
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 720px) {
+      .brief-card { margin: 10px 16px 14px; padding: 18px 20px 14px; }
+      .brief-title { font-size: 18px; }
+      .brief-body, .brief-list { font-size: 16px; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="header-left">
+        <div class="brand" id="brand">Headlines deck</div>
+        <div class="day-row">
+          <label for="daySelect">Days</label>
+          <select id="daySelect" aria-label="Choose day archive"></select>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label" id="progressLabel">—</div>
+        <div class="progress-bar"><i id="progressFill"></i></div>
+        <form class="jump" id="jumpForm" autocomplete="off">
+          <label for="jumpN">Go</label>
+          <input id="jumpN" type="number" inputmode="numeric" min="1" step="1" placeholder="#" aria-label="Jump to story number" />
+          <button type="submit">Go</button>
+        </form>
+      </div>
+      <div class="section-bar">
+        <label for="sectionSelect">Section</label>
+        <select id="sectionSelect" aria-label="Jump to section"></select>
+      </div>
+    </header>
+
+    <div class="stage" id="stage" aria-label="Headline card">
+      <article class="card" id="card"></article>
+    </div>
+
+    <div class="hint" id="hint">Swipe ← / → · Go # · Brief me · Copy list · Clear</div>
+
+    <footer class="dock">
+      <div class="dock-row">
+        <button type="button" class="ghost" id="btnPrev" aria-label="Previous">←</button>
+        <button type="button" class="primary" id="btnCopy">Copy brief list</button>
+        <button type="button" class="ghost" id="btnNext" aria-label="Next">→</button>
+      </div>
+      <div class="selected-row">
+        <div class="selected-list" id="selectedList">No stories selected for briefing yet.</div>
+        <button type="button" class="clear" id="btnClear" aria-label="Clear brief list" title="Clear brief selections">Clear</button>
+      </div>
+    </footer>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const INLINE_DATA = {"date":"2026-12-27","title":"Morning headlines — Sunday, Dec 27, 2026","note":"97 stories (17 pinned to Coverage & consumer health). Reply with story numbers for detailed briefs.","stories":[{"n":1,"source":"TheStreet / MSN","section":"Coverage & consumer health","author":"","headline":"Costco and Nordstrom supplier files for Chapter 11 bankruptcy","url":"https://www.msn.com/en-us/news/money/costco-and-nordstrom-supplier-files-for-chapter-11-bankruptcy/ar-AA2ko2aP","summary":"Jewelry supplier Savvy Cie, a Florida company whose goods are sold at Costco, Nordstrom and online retailers, filed for Chapter 11 bankruptcy protection along with its parent, Savvy Cie Holdings. The operating company listed about $8.26 million in liabilities and $6.32 million in assets. CEO Shaun Apgar said the filing followed a dispute over the $4.85 million 2024 purchase of the company, alleging that understated 2023 expenses inflated the price; former owner Elena Koss countered that the filing was meant to avoid an arbitration hearing. The company, with about 250 employees, continues to operate during the restructuring.","digestN":1,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T13:33:00+00:00","tradeExcerpt":"Jewelry maker Savvy Cie, sold at both Costco and Nordstrom, filed for Chapter 11 in Florida after an acquisition dispute.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"named","featured":true},{"n":2,"source":"KTAR / Phoenix Business Journal","section":"Coverage & consumer health","author":"","headline":"Walmart bets on East Valley growth with first new Phoenix-area store since 2017","url":"https://ktar.com/arizona-business/walmart-bets-on-east-valley-growth-with-first-new-phoenix-area-store-since-2017","summary":"Walmart is building a 171,000-square-foot Supercenter in southeast Mesa, near Signal Butte and Williams Field roads, that is expected to open in March 2027. It will be the retailer's first newly built store in the Phoenix area since the Metrocenter location opened in 2017. Over the past decade Walmart has instead renovated existing Valley stores and expanded its Sam's Club footprint, and local leadership cited rapid housing and business growth in Mesa, Queen Creek and the Southeast Valley as the reason for the new store.","digestN":2,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-27T12:01:36+00:00","tradeExcerpt":"Walmart is building a 171,000-square-foot Supercenter in southeast Mesa, its first new Phoenix-area store since 2017, expected to open in March 2027.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"named","featured":true},{"n":3,"source":"FT","section":"Coverage & consumer health","author":"","headline":"Top trader raises alarm on ‘Balkanisation’ of food supply","url":"https://www.ft.com/content/c33093f5-6156-467f-97ab-842d99cb154c","summary":"Partial synopsis from the FT standfirst only (article body blocked): the head of Olam Agri says new American and Chinese trading blocs are reshaping the global food market, raising alarm about the 'Balkanisation' of food supply.","digestN":3,"opinion":false,"origSection":"FT - Front Page","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"theme","featured":true},{"n":4,"source":"TheStreet / MSN","section":"Coverage & consumer health","author":"","headline":"161-year-old mall retail chain closes nearly 40 more stores","url":"https://www.msn.com/en-us/news/other/161-year-old-mall-retail-chain-closes-nearly-40-more-stores/ar-AA2koaqj","summary":"Carter's, the largest U.S. children's clothing brand and founded in 1865, has closed nearly 40 retail stores in 2026, including four locations shut after Christmas Eve in Florida, Virginia and California. The company had said it would close about 40 stores over 2026 and earlier flagged plans to close about 150 stores through 2028, while expecting mid-single-digit lower fourth-quarter sales. The closures come as The Children's Place, which filed for Chapter 11 in November, won court approval on Dec. 16 to liquidate all 495 of its North American stores, with liquidation sales running through Feb. 28, 2027.","digestN":4,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T18:17:00+00:00","tradeExcerpt":"Carter's closed nearly 40 stores in 2026, including four locations after Christmas Eve, as children's apparel retail shrinks.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"theme","featured":true},{"n":5,"source":"Les Affaires","section":"Coverage & consumer health","author":"","headline":"Dunkin’ à l’assaut du royaume de Tim Hortons","url":"https://www.lesaffaires.com/bourse/economie/dunkin-a-lassaut-du-royaume-de-tim-hortons/","summary":"Montreal restaurant group Foodtastic, led by CEO Peter Mammas, is preparing Dunkin's return to Canada early next year, with the first location expected to open in February or March under a licence from Inspire Brands. Dunkin' left Canada around 2018 after a 13-year legal battle with franchisees. Food-marketing experts say the brand faces a saturated coffee market and budget-conscious consumers, and starts at a disadvantage against Tim Hortons, which has about 4,000 locations across the country, alongside McDonald's, Starbucks and Second Cup.","digestN":5,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T14:00:18+00:00","tradeExcerpt":"Foodtastic is preparing Dunkin's return to Canada early next year, with the first location expected in February or March.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"theme","featured":true},{"n":6,"source":"Chron / Yahoo","section":"Coverage & consumer health","author":"","headline":"Texas grocery store industry sees major shifts in active 2026","url":"https://www.yahoo.com/news/us/articles/texas-grocery-store-industry-sees-105823167.html","summary":"A Chron year-in-review says rising grocery prices dominated Texas food retail in 2026: USDA's food-at-home index rose about 2.2% between September 2025 and September 2026. Kroger closed some Houston-area stores as part of a plan to shut 60 stores over 18 months, while saying it still expects to open new Houston-area stores, and an Albertsons-owned Randalls location on San Felipe Street closed. Trader Joe's and Sprouts are expanding in Texas, while longtime independents Wheatsville Co-op in Austin and Roy Pope Grocery in Fort Worth closed.","digestN":6,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-27T10:58:23+00:00","tradeExcerpt":"Texas grocery news in 2026 included Kroger closures and planned openings, a Randalls exit, and expansion by alternative grocers.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"theme","featured":true},{"n":7,"source":"ETFoodWorld","section":"Coverage & consumer health","author":"","headline":"Mary Brown's plans ₹300 crore India push to reach 220 outlets by 2030","url":"https://food.economictimes.indiatimes.com/news/qsr/mary-browns-plans-300-crore-india-push-to-reach-220-outlets-by-2030/137078099","summary":"Canadian quick-service chain Mary Brown's plans to invest about ₹300 crore to grow to 220 outlets in India by 2030, after entering the market in April 2025 and now operating five outlets, with five more under development. It aims to reach 10 outlets by Dec. 31, 2026 and add about 30 in 2027, starting in North India before moving into the Northeast and South, including Tier 2 cities. The India business is currently bootstrapped with support from its Canadian and U.S. operations and is exploring equity or debt partners, and it is positioning itself at a slight premium to established fried-chicken rivals.","digestN":7,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-27T08:21:00+00:00","tradeExcerpt":"Canadian QSR chain Mary Brown's plans about ₹300 crore to expand to 220 outlets in India by 2030.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"theme","featured":true},{"n":8,"source":"The Globe and Mail","section":"Coverage & consumer health","author":"","headline":"Canada’s Boxing Day may be losing momentum as some consumers walk out empty-handed","url":"https://www.theglobeandmail.com/canada/article-canada-boxing-day-momentum-consumers","summary":"Canadian Press reporting from Toronto's Eaton Centre and West Edmonton Mall found some Boxing Day shoppers leaving empty-handed and disappointed by discounts that were smaller than the 80% markdowns they remembered, with most sales topping out around 30% and occasional 50% offers. Retail analyst Bruce Winder said Boxing Day remains one of the busiest shopping days of the fourth quarter even though promotions now stretch over several weeks and compete with Black Friday and Cyber Monday. Some stores still drew early crowds, including a Best Buy in downtown Toronto where 50 to 60 people lined up for door-crasher deals.","digestN":8,"opinion":false,"origSection":"Globe — Business & Investing","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer","featured":true},{"n":9,"source":"The Wall Street Journal","section":"Coverage & consumer health","author":"","headline":"Rich Retirees Are Flooding This Florida Town—and Pricing Out Workers","url":"https://www.wsj.com/economy/housing/rich-retirees-are-flooding-this-florida-townand-pricing-out-workers-cdc0def0","summary":"WSJ reports from Naples, Fla., that an influx of wealthy, often older newcomers is driving up housing costs and pushing working-age service employees into long commutes and crowded housing. Florida led the country in net income migration, gaining $15.8 billion in 2023-24, mostly from people aged 55 to 64, while younger workers left in greater numbers. Since 2023 the state's working-age population grew by about 530,000 but its labour force rose by only about 14,000, and Naples employers are responding with bonuses, raises and a push to build affordable housing.","digestN":9,"opinion":false,"origSection":"WSJ — Economy","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer","featured":true},{"n":10,"source":"FT","section":"Coverage & consumer health","author":"","headline":"Global real house prices suffer longest losing streak since 2008","url":"https://www.ft.com/content/0ab543a7-7afb-4aa5-b743-95408def1759","summary":"Partial synopsis from the FT standfirst only (article body blocked): rises in interest rates and strains on household budgets have put pressure on property markets in many economies, as global real house prices suffer their longest losing streak since 2008.","digestN":10,"opinion":false,"origSection":"FT - Companies & Markets","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer","featured":true},{"n":11,"source":"BBC","section":"Coverage & consumer health","author":"","headline":"Boxing Day sales footfall down 11% year on year","url":"https://www.bbc.com/news/articles/cvy00939y8ydo","summary":"BBC reports that MRI Software figures showed footfall across all UK retail destinations was 11% below last year's level by 17:00 GMT on Boxing Day, after preliminary midday figures were only 0.2% lower. High streets saw the sharpest decline, down 15.5%, followed by retail parks at 10.8%, while shopping centres slipped from a 6% midday increase to a 2% decrease. MRI said unsettled weather may have discouraged shoppers and that the post-Christmas period is far from over. A Barclays-commissioned survey found more than a third of UK adults planned to shop, up from 26% last year, but projected spending of about £3bn versus £3.6bn last year, with much of it expected online.","digestN":11,"opinion":false,"origSection":"BBC","navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","pinTier":"consumer","featured":true},{"n":12,"source":"Montreal Gazette","section":"Coverage & consumer health","author":"","headline":"Shoppers grumble about underwhelming Boxing Day sales","url":"https://montrealgazette.com/business/shoppers-christmas-boxing-day-sales/","summary":"Montreal Gazette reports that Boxing Day crowds at the Eaton Centre were thin and shoppers complained discounts were smaller than in past years, with some saying they prefer Black Friday because sales now run for weeks. At Best Buy, a Roku TV was marked down only about 9%, and many electronics were only a few dollars off. It was the first Boxing Day that Quebec's pilot project let stores open early: Best Buy opened at 9 a.m. instead of the previous 1 p.m. start, drawing about 60 people in line downtown.","digestN":12,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T20:45:58+00:00","tradeExcerpt":"Montreal shoppers said Boxing Day discounts were smaller than in past years, and stores were far from crowded.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":true},{"n":13,"source":"Calgary Herald","section":"Coverage & consumer health","author":"","headline":"Boxing Day bargains still draw Calgarians out, even as shopping habits change","url":"https://calgaryherald.com/news/boxing-day-bargains-still-draw-calgarians-out-even-as-shopping-habits-change/","summary":"Calgary Herald reports that big-box stores drew early Boxing Day crowds with door-crasher deals, but shopping centres were surprisingly quiet by late morning compared with the lineups of five years ago. Shoppers still carried bags from retailers including Lululemon, Aritzia and Sporting Life, and electronics were the main draw: about 100 people lined up at the Sunridge Best Buy, where promotions included a $25 gift card sold as a $50 card. Store staff said televisions, phones and appliances remained popular and that ticketing made openings more orderly.","digestN":13,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T21:45:45+00:00","tradeExcerpt":"Calgary malls were quieter than in past Boxing Days, even as some shoppers still sought in-store bargains.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":false},{"n":14,"source":"CBC","section":"Coverage & consumer health","author":"","headline":"P.E.I. grocery prices have levelled off. So why is your food bill still so high?","url":"https://www.cbc.ca/news/canada/prince-edward-island/pei-food-inflation-grocery-prices-levelled-off-9.7457094","summary":"CBC reports that grocery prices on Prince Edward Island have been mostly steady through 2026, and in November were 0.7% lower than a year earlier, but remain about 32.6% higher than in November 2020. UPEI economist Jim Sentance said prices have stopped rising but are still at a high level after years of increases tied to supply-chain disruptions, the war in Ukraine, climate pressures and U.S. tariff uncertainty, with beef a standout because droughts reduced cattle herds. Dalhousie's Sylvain Charlebois said prices are more predictable, though shoppers should not expect them to fall.","digestN":14,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-27T10:00:00+00:00","tradeExcerpt":"P.E.I. grocery prices have been mostly steady in 2026 and were 0.7% lower year over year in November, but remain about 32.6% above November 2020.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":true},{"n":15,"source":"NBC News","section":"Coverage & consumer health","author":"","headline":"The U.S. jobs market is frozen. When it will thaw is anyone’s guess.","url":"https://www.nbcnews.com/business/economy/us-jobs-market-frozen-will-thaw-anyones-guess-rcna613316","summary":"Partial synopsis from NBC News' public dek and opening line only (the article is subscriber-only): NBC says that with the unemployment rate at 4% and falling, some economists argue most people who want a job now have one, but that this labour market feels stranger — and for many workers worse — than others.","digestN":15,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T15:00:41+00:00","tradeExcerpt":"NBC examines a frozen U.S. labour market in which unemployment is around 4% but hiring and job switching remain weak.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":true},{"n":16,"source":"Yahoo Finance","section":"Coverage & consumer health","author":"","headline":"Nearly 1 in 5 Holiday Sales Expected to Be Returned as Retailers Rethink Return Policies","url":"https://finance.yahoo.com/small-business/articles/nearly-1-5-holiday-sales-150005191.html","summary":"A Dec. 17 preview from the National Retail Federation and ReturnPro estimates that 18.6% of holiday sales will be returned, up from 16.8% last year. Nearly half of surveyed retailers, 46%, are extending holiday return windows, up from 37% last year, and fewer are making sale items final sale (31% vs 35%). At the same time, 37% are imposing stricter receipt and tag requirements, 78% expect more return fraud, and 48% are hiring seasonal staff to handle returns.","digestN":16,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-26T15:00:05+00:00","tradeExcerpt":"NRF and ReturnPro expect the holiday return rate to rise from 16.8% last year, while nearly half of surveyed retailers extend return windows.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":true},{"n":17,"source":"Money.ca / MSN","section":"Coverage & consumer health","author":"","headline":"Tiff Macklem says businesses have been quietly eating the oil shock. In 2027, he expects Canadians will have to pick up the bill","url":"https://www.msn.com/en-ca/news/other/tiff-macklem-says-businesses-have-been-quietly-eating-the-oil-shock-in-2027-he-expects-canadians-will-have-to-pick-up-the-bill/ar-AA2kpuC0","summary":"Money.ca reports that falling oil prices may ease pump prices, but Canadians could still face higher grocery and other consumer prices in 2027 because energy costs can take up to 18 months to reach consumers. In a Nov. 24 speech, Bank of Canada Governor Tiff Macklem said businesses have largely absorbed higher production and transportation costs so far, while surveys and historical lags point to more pass-through next year. Scotiabank's Olivier Gervais said diesel costs move first into transportation and then into food and shelter over 12 to 18 months, and that diesel prices remain higher than a year ago.","digestN":17,"opinion":false,"navGroup":"Coverage & consumer health","navLabel":"Coverage & consumer","published":"2026-12-27T12:15:00+00:00","tradeExcerpt":"Money.ca recounts Bank of Canada Governor Tiff Macklem's view that businesses absorbed much of the oil shock and that more cost pass-through to consumer prices is expected in 2027.","origSection":"Trade journals — Cdn retail & consumer","pinTier":"consumer","featured":true},{"n":18,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"The three big questions facing investors in 2027 (and only two involve AI)","url":"https://www.theglobeandmail.com/investing/markets/inside-the-market/article-the-three-big-questions-facing-investors-in-2027-and-only-two-involve","summary":"Globe columnist argues markets enter 2027 facing three questions: whether AI brings severe risks such as a major AI-enabled cyberattack on financial systems, whether AI finally delivers broad productivity gains beyond chip, model and data-centre companies, and whether corporate profits can keep setting records. S&P 500 earnings rose 34.3% in 2026, according to FactSet, and are expected to grow another 16.4% in 2027, versus an average of 8.7% a year over the prior 15 years. If forecasts hold, Canadian and U.S. stocks look reasonably valued at 15 to 18 times expected 2027 earnings, but profits as a share of the U.S. economy are already near historic highs.","digestN":18,"opinion":false,"featured":true},{"n":19,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"Rogers reports cybersecurity incident, warns customer data may have been accessed","url":"https://www.theglobeandmail.com/canada/article-rogers-reports-cybersecurity-incident","summary":"Rogers said a third party gained unauthorized access to an internal system used by employees serving internet and television customers in Ontario, New Brunswick and Newfoundland and Labrador. Potentially exposed data include names, addresses, emails, phone numbers and account numbers, but not financial information such as credit card numbers, dates of birth or passwords. Rogers said it identified the incident on Dec. 20, secured the platform, engaged law enforcement and is notifying affected customers.","digestN":19,"opinion":false,"featured":false},{"n":20,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"Israeli strike kills Hezbollah military commander near Beirut","url":"https://www.theglobeandmail.com/world/article-israeli-strike-kills-hezbollah-military-commander-near-beirut","summary":"Hezbollah said an Israeli strike in the Mount Lebanon area south of Beirut killed its military commander, identified as Mohammed Ali Sharf, known as Abu Issa. It was the closest strike to Beirut since the U.S.-brokered Israel-Lebanon ceasefire in June, and the first against a senior Hezbollah figure under Prime Minister Gadi Eisenkot, who replaced Benjamin Netanyahu. An Israeli military official said the target, whom Israel named Bilal Abu Issa, had been central to Hezbollah's efforts to rebuild its military capabilities.","digestN":20,"opinion":false,"featured":false},{"n":21,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"Polish airspace breached by Russian drone, army says","url":"https://www.theglobeandmail.com/world/article-polish-airspace-breached-by-russian-drone-army-says","summary":"Poland's army said a Russian drone breached Polish airspace on Saturday evening, staying about two and a half minutes and covering roughly 20 km before crashing near Hrubieszow in the southeast. Defence Minister Wladyslaw Kosiniak-Kamysz said everything pointed to Ukrainian electronic warfare having disrupted the drone's flight, and officials said nobody was injured and no damage was caused. The incident adds to airspace incursions along NATO's eastern flank, days after Finland said an object it shot down was highly likely a Russian cruise missile.","digestN":21,"opinion":false,"featured":false},{"n":22,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"Iraq puts security forces on highest alert after militia issues warning to residents near U.S. embassy","url":"https://www.theglobeandmail.com/world/article-iraq-iran-kataib-hezbollah-warning-us-embassy-baghdad-security","summary":"Iraq put its security forces on highest alert after Iran-backed militia Kataib Hezbollah told residents near the U.S. embassy in Baghdad to move at least 250 metres away and threatened business interests linked to Prime Minister Ali al-Zaidi. The group accused Zaidi of arresting its members and gave depositors and employees tied to him three days to withdraw funds or quit. Iraqi officials ordered deployments across the capital and said no party would be above the law, as Zaidi presses armed factions to hand weapons to the state.","digestN":22,"opinion":false,"featured":false},{"n":23,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"Here’s how Canadians are preparing for a potential cyberattack","url":"https://www.theglobeandmail.com/canada/article-how-are-canadians-preparing-for-cyberattack","summary":"Ottawa is urging Canadians to prepare for digital outages as cyberattacks on businesses and government rise, with Prime Minister Mark Carney saying last week that their scale has increased 'tenfold.' A National Cyber Threat Assessment released this month outlined risks to critical infrastructure and everyday services such as payments and online grocery orders. Globe readers described precautions including returning to landlines and cash, printing bank statements, keeping radios, generators and backup power, and storing food and prescriptions.","digestN":23,"opinion":false,"featured":false},{"n":24,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"The top 10 takes of 2026","url":"https://www.theglobeandmail.com/opinion/editorials/article-the-top-10-takes-of-2026","summary":"The Globe's editorial board reviews its most-read editorials of 2026, out of 364 published this year. Among them was a summer editorial rejecting Washington's claim that Canada's retaliatory tariffs amounted to discrimination against the United States, and a Sunday editorial questioning whether harm-reduction orthodoxy has reinforced addiction in Vancouver's Downtown Eastside. Another responded to reports that the Canadian military had planned for a hypothetical U.S. invasion.","digestN":24,"opinion":true,"featured":false},{"n":25,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"Overhauling Canada’s Reserve Force: Breaking the cycle of neglect","url":"https://www.theglobeandmail.com/opinion/article-overhauling-canadas-reserve-force-breaking-the-cycle-of-neglect","summary":"Retired colonel George Petrolekas argues that Canada's nearly 25,000 reservists are underused for domestic emergencies. During the 2025 wildfire season, only about 130 reservists were employed for parts of the summer, roughly 14% of the military manpower committed, even as commanders warned that diverting regular soldiers to domestic tasks threatened readiness. He says the reserves, historically the base for wartime mobilization, need clearer roles and reform to support civil defence.","digestN":25,"opinion":true,"featured":false},{"n":26,"source":"The Globe and Mail","section":"Business & Investing","author":"","headline":"In a dark year, Canada lit up the world stage","url":"https://www.theglobeandmail.com/opinion/article-in-a-dark-year-canada-lit-up-the-world-stage","summary":"An opinion column argues that despite tariffs, wars and wildfires, Canada gained global standing in 2026. It highlights Prime Minister Mark Carney's Davos speech on a rupture in the world order, which Carnegie Endowment fellow Stewart Patrick called the first time a leader of a close U.S. ally stood up to President Trump, and notes cultural milestones including Anne Carson's Nobel Prize in literature.","digestN":26,"opinion":true,"featured":false},{"n":27,"source":"The Wall Street Journal","section":"Business","author":"","headline":"An Affordable Youth Sport Becomes a Gold Rush for Private Equity","url":"https://www.wsj.com/business/an-affordable-youth-sport-becomes-a-gold-rush-for-private-equity-4637a10b","summary":"","digestN":27,"opinion":false,"featured":false},{"n":28,"source":"The Wall Street Journal","section":"Business","author":"","headline":"Silicon Valley’s ‘Willy Wonka’ Helps Rescue Tech Founders From AI Despair","url":"https://www.wsj.com/tech/ai/silicon-valley-burnout-996-mike-wang-559de0af","summary":"","digestN":28,"opinion":false,"featured":false},{"n":29,"source":"The Wall Street Journal","section":"Business","author":"","headline":"AI Is Helping Junior Hires Do More. So Why Are They Losing Ground on Pay?","url":"https://www.wsj.com/lifestyle/careers/ai-is-helping-junior-hires-do-more-so-why-are-they-losing-ground-on-pay-0c52d8a3","summary":"","digestN":29,"opinion":false,"featured":false},{"n":30,"source":"The Wall Street Journal","section":"Economy","author":"","headline":"China Industrial Profit Growth Slows in November","url":"https://www.wsj.com/articles/china-industrial-profit-growth-slows-in-november-915ab46c","summary":"","digestN":30,"opinion":false,"featured":false},{"n":31,"source":"The Wall Street Journal","section":"Economy","author":"","headline":"The Clue Linking a Chain of European Disasters to Sabotage","url":"https://www.wsj.com/world/europe/the-clue-linking-a-chain-of-european-disasters-to-sabotage-2e34073b","summary":"","digestN":31,"opinion":false,"featured":false},{"n":32,"source":"The Wall Street Journal","section":"Economy","author":"","headline":"Houthi Attack Kills Two in Saudi Capital","url":"https://www.wsj.com/world/middle-east/houthi-attack-kills-2-in-saudi-capital-ef4e2c6a","summary":"","digestN":32,"opinion":false,"featured":false},{"n":33,"source":"The Wall Street Journal","section":"Economy","author":"","headline":"Trump’s Right-Wing Allies in South America Hit a Wall of Discontent","url":"https://www.wsj.com/world/americas/trumps-right-wing-allies-in-south-america-hit-a-wall-of-discontent-b3628be4","summary":"","digestN":33,"opinion":false,"featured":false},{"n":34,"source":"The Wall Street Journal","section":"Economy","author":"","headline":"See How China’s Navy Is Advancing in the Pacific","url":"https://www.wsj.com/world/asia/see-how-chinas-navy-is-advancing-in-the-pacific-30807f7d","summary":"","digestN":34,"opinion":false,"featured":false},{"n":35,"source":"The Wall Street Journal","section":"Markets & Finance","author":"","headline":"Private Credit Wants to Back Cult Movies, Garbage Trucks and Whiskey","url":"https://www.wsj.com/finance/investing/private-credit-wants-to-back-cult-movies-garbage-trucks-and-whiskey-3c9d989e","summary":"","digestN":35,"opinion":false,"featured":false},{"n":36,"source":"The Wall Street Journal","section":"Markets & Finance","author":"","headline":"Luxury’s Hottest Growth Trend Is Off-Limits to Investors","url":"https://www.wsj.com/finance/investing/luxurys-hottest-growth-trend-is-off-limits-to-investors-27da6fdb","summary":"","digestN":36,"opinion":false,"featured":false},{"n":37,"source":"The Wall Street Journal","section":"Markets & Finance","author":"","headline":"Forget the Magnificent Seven. Wall Street Crowns AI Giants as Tech’s 2027 Champs.","url":"https://www.wsj.com/finance/stocks/forget-the-magnificent-seven-wall-street-crowns-ai-giants-as-techs-2027-champs-c7199826","summary":"","digestN":37,"opinion":false,"featured":false},{"n":38,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"China Completes Its US Trade-Barrier Investigations","url":"https://www.bloomberg.com/news/articles/2026-12-27/china-completes-us-trade-barrier-probes-set-to-release-findings","summary":"","digestN":38,"opinion":false,"featured":false},{"n":39,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"China’s Industrial Profits Rise 14.8% on Continued Demand for AI","url":"https://www.bloomberg.com/news/articles/2026-12-27/china-s-industrial-profits-rise-14-8-on-continued-demand-for-ai","summary":"","digestN":39,"opinion":false,"featured":false},{"n":40,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"China’s Stock Market Group Calls for Coordinated Support: Report","url":"https://www.bloomberg.com/news/articles/2026-12-27/china-s-stock-market-group-calls-for-coordinated-support-report","summary":"","digestN":40,"opinion":false,"featured":false},{"n":41,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"BOK Drops Reference to Rate Direction in Annual Statement","url":"https://www.bloomberg.com/news/articles/2026-12-27/bok-drops-reference-to-rate-direction-in-annual-statement","summary":"","digestN":41,"opinion":false,"featured":false},{"n":42,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"AI Memory Race Heats Up as SK Hynix Starts HBM4E Output Early","url":"https://www.bloomberg.com/news/articles/2026-12-27/ai-memory-race-heats-up-as-sk-hynix-starts-hbm4e-output-early","summary":"","digestN":42,"opinion":false,"featured":false},{"n":43,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Asian Markets Face New Cyber Attacks as Hackers Expand Targets","url":"https://www.bloomberg.com/news/articles/2026-12-27/china-payment-accounts-hit-in-christmas-eve-cyberattacks-caixin","summary":"","digestN":43,"opinion":false,"featured":false},{"n":44,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Colombia's De la Espriella Targets 40% Government Spending Cut","url":"https://www.bloomberg.com/news/articles/2026-12-26/colombia-s-de-la-espriella-targets-40-government-spending-cut","summary":"","digestN":44,"opinion":false,"featured":false},{"n":45,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Dominican Republic Says it Seized Diesel Fuel Headed for Cuba","url":"https://www.bloomberg.com/news/articles/2026-12-26/dominican-republic-says-it-seized-diesel-fuel-headed-for-cuba","summary":"","digestN":45,"opinion":false,"featured":false},{"n":46,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Trump Aide Waltz Sees Cuba Shaky, Isolated as Pressure Grows","url":"https://www.bloomberg.com/news/articles/2026-12-26/trump-aide-waltz-says-cuba-is-shaky-isolated-as-pressure-grows","summary":"","digestN":46,"opinion":false,"featured":false},{"n":47,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Houthi Attack Kills Two People, Injures Dozens in Riyadh","url":"https://www.bloomberg.com/news/articles/2026-12-27/houthi-missile-attack-kills-two-people-injures-dozens-in-riyadh","summary":"","digestN":47,"opinion":false,"featured":false},{"n":48,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Russian LNG Rushes to Make It to EU Before Looming Import Ban","url":"https://www.bloomberg.com/news/articles/2026-12-26/russian-lng-rushes-to-make-it-to-eu-before-looming-import-ban","summary":"","digestN":48,"opinion":false,"featured":false},{"n":49,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Petroecuador Halts Output at Key Refinery After El Niño Floods","url":"https://www.bloomberg.com/news/articles/2026-12-26/petroecuador-halts-output-at-key-refinery-after-el-nino-floods","summary":"","digestN":49,"opinion":false,"featured":false},{"n":50,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Serbia Votes to Pick President as Protest Movement Extends Power","url":"https://www.bloomberg.com/news/articles/2026-12-27/serbia-votes-to-pick-president-as-protest-movement-extends-power","summary":"","digestN":50,"opinion":false,"featured":false},{"n":51,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Malaysia's UMNO Leader Says Party Will Rejoin Government","url":"https://www.bloomberg.com/news/articles/2026-12-27/malaysia-s-umno-leader-says-party-will-rejoin-government","summary":"","digestN":51,"opinion":false,"featured":false},{"n":52,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"Russia Struggles to Restore Heating and Water in Key Arctic Port","url":"https://www.bloomberg.com/news/articles/2026-12-27/russia-struggles-to-restore-heating-and-water-in-key-arctic-port","summary":"","digestN":52,"opinion":false,"featured":false},{"n":53,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"More Than Dozen Air Force Tankers Land in Florida: Miami Herald","url":"https://www.bloomberg.com/news/articles/2026-12-26/more-than-dozen-air-force-tankers-land-in-florida-miami-herald","summary":"","digestN":53,"opinion":false,"featured":false},{"n":54,"source":"Bloomberg","section":"Bloomberg","author":"","headline":"This Is the Defining Economic Policy Debate of Our Time","url":"https://www.bloomberg.com/opinion/articles/2026-12-26/this-is-the-defining-economic-policy-debate-of-our-time","summary":"","digestN":54,"opinion":true,"featured":false},{"n":55,"source":"FT","section":"FT - Front Page","author":"","headline":"Serbs vote for president to succeed Vučić in new political era","url":"https://www.ft.com/content/d82db636-c3d5-4843-bea3-8707f2d64dda","summary":"","digestN":55,"opinion":false,"featured":false},{"n":56,"source":"FT","section":"FT - Front Page","author":"","headline":"Israel kills Hizbollah commander as protests flare against Eisenkot’s government","url":"https://www.ft.com/content/9d0b3304-8b2e-4b7b-ba77-d8d7afdf9363","summary":"","digestN":56,"opinion":false,"featured":false},{"n":57,"source":"FT","section":"FT - Front Page","author":"","headline":"Wall Street’s value stocks beat growth by widest margin in decades","url":"https://www.ft.com/content/688da54d-66e7-4abe-8309-915ecbc58cbc","summary":"","digestN":57,"opinion":false,"featured":false},{"n":58,"source":"FT","section":"FT - Front Page","author":"","headline":"Gazans repay loans for destroyed homes","url":"https://www.ft.com/content/3dd84a97-024b-432b-8898-f6f4cbd0a6d6","summary":"","digestN":58,"opinion":false,"featured":false},{"n":59,"source":"FT","section":"FT - Front Page","author":"","headline":"Inside Ukraine’s $12bn scam call centre industry","url":"https://www.ft.com/content/7d3612fb-a1e5-4bb0-bb82-91c6a6107d0b","summary":"","digestN":59,"opinion":false,"featured":false},{"n":60,"source":"FT","section":"FT - Front Page","author":"","headline":"Forget humanoids for routine factory work, says Japanese robotics boss","url":"https://www.ft.com/content/b60effa4-4885-4f2b-856d-54e16a80b160","summary":"","digestN":60,"opinion":false,"featured":false},{"n":61,"source":"FT","section":"FT - Front Page","author":"","headline":"Japan’s infrastructure ‘time bombs’","url":"https://www.ft.com/content/4ee0ae66-0dd9-4b87-8f64-02e814e9a583","summary":"","digestN":61,"opinion":false,"featured":false},{"n":62,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Hydropower crunch opens new faultline in US-Canada relations","url":"https://www.ft.com/content/7a1ebfe1-5561-4f42-8595-1e59945a259f","summary":"","digestN":62,"opinion":false,"featured":false},{"n":63,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Cow monitoring and a ‘chief vibes officer’: how companies are embracing AI","url":"https://www.ft.com/content/fe522b3b-fbcd-4ab4-8e77-f10e82a4ee13","summary":"","digestN":63,"opinion":false,"featured":false},{"n":64,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"‘Rome did not want this’: how Italy’s banking plan backfired","url":"https://www.ft.com/content/62fbc01d-3731-4501-a279-90d833a1917b","summary":"","digestN":64,"opinion":false,"featured":false},{"n":65,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Private equity deal with corporate climate data group causes investor disquiet","url":"https://www.ft.com/content/c2084863-c2c0-41ab-b0be-40e166a62491","summary":"","digestN":65,"opinion":false,"featured":false},{"n":66,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"EU refuses to surrender frontier AI race to US and China","url":"https://www.ft.com/content/66f35b8f-34dd-437b-bbd6-c31f81150dd5","summary":"","digestN":66,"opinion":false,"featured":false},{"n":67,"source":"FT","section":"FT - Companies & Markets","author":"","headline":"Hormuz attacks cause ‘catastrophic’ oil spills","url":"https://www.ft.com/content/ffeec70b-fe7a-4521-8ae0-766c4924646f","summary":"","digestN":67,"opinion":false,"featured":false},{"n":68,"source":"FT","section":"FT - Companies & Markets - Opinion","author":"","headline":"What if we all lived to 120?","url":"https://www.ft.com/content/9263e865-9b86-4fd0-880d-8b740f11b4a0","summary":"","digestN":68,"opinion":true,"featured":false},{"n":69,"source":"FT","section":"FT - Companies & Markets - Opinion","author":"","headline":"As Trump’s watchdogs step back, ambitious AGs step up","url":"https://www.ft.com/content/00b66330-cbb2-4f11-a5ca-cb15331353e8","summary":"","digestN":69,"opinion":true,"featured":false},{"n":70,"source":"FT","section":"FT - Companies & Markets - Opinion","author":"","headline":"Year in a word: Manchesterism","url":"https://www.ft.com/content/fa232988-6f91-4066-ad72-3cf591770239","summary":"","digestN":70,"opinion":true,"featured":false},{"n":71,"source":"Reuters","section":"Reuters","author":"","headline":"Iran prioritises military spending as war squeezes finances","url":"https://www.reuters.com/world/middle-east/iran-prioritises-military-spending-war-squeezes-finances-2026-12-27","summary":"","digestN":71,"opinion":false,"featured":false},{"n":72,"source":"Reuters","section":"Reuters","author":"","headline":"China completes US trade barrier probes, holds back findings","url":"https://www.reuters.com/world/china/china-completes-us-trade-barrier-probes-holds-back-findings-2026-12-27","summary":"","digestN":72,"opinion":false,"featured":false},{"n":73,"source":"Reuters","section":"Reuters","author":"","headline":"Poland says Russian drone crashed on its territory","url":"https://www.reuters.com/business/aerospace-defense/poland-says-russian-drone-crashed-its-territory-2026-12-26","summary":"","digestN":73,"opinion":false,"featured":false},{"n":74,"source":"Reuters","section":"Reuters","author":"","headline":"Canada's Rogers says cyber incident hit some internet, TV customers; data accessed","url":"https://www.reuters.com/legal/litigation/canadas-rogers-says-cyber-incident-hit-some-internet-tv-customers-data-accessed-2026-12-26","summary":"","digestN":74,"opinion":false,"featured":false},{"n":75,"source":"Reuters","section":"Reuters","author":"","headline":"Iraq puts security forces on highest alert nationwide after Kataib Hezbollah threats","url":"https://www.reuters.com/world/middle-east/iraq-puts-security-forces-highest-alert-nationwide-after-kataib-hezbollah-2026-12-26","summary":"","digestN":75,"opinion":false,"featured":false},{"n":76,"source":"Reuters","section":"Reuters","author":"","headline":"Switzerland's Rieter to cut 100 jobs at Heinsberg plant in Germany","url":"https://www.reuters.com/business/switzerlands-rieter-close-plant-heinsberg-germany-top-shareholder-says-2026-12-27","summary":"","digestN":76,"opinion":false,"featured":false},{"n":77,"source":"Reuters","section":"Reuters","author":"","headline":"Electrolux says cyberattack on Australian online stores may impact 18,000 customers","url":"https://www.reuters.com/legal/government/electrolux-says-cyberattack-australian-online-stores-may-impact-18000-customers-2026-12-27","summary":"","digestN":77,"opinion":false,"featured":false},{"n":78,"source":"Reuters","section":"Reuters","author":"","headline":"AI-powered hack hits over 50 Chinese payment firms, Caixin reports","url":"https://www.reuters.com/legal/government/ai-powered-hack-hits-over-50-chinese-payment-firms-caixin-reports-2026-12-27","summary":"","digestN":78,"opinion":false,"featured":false},{"n":79,"source":"Reuters","section":"Reuters","author":"","headline":"Brazil's Lula to return to Davos after 20 years, push for multilateralism","url":"https://www.reuters.com/business/davos/brazils-lula-return-davos-after-20-years-push-multilateralism-2026-12-26","summary":"","digestN":79,"opinion":false,"featured":false},{"n":80,"source":"Reuters","section":"Reuters","author":"","headline":"Hezbollah stages longest sit-in yet outside Beirut airport, cancelling flights","url":"https://www.reuters.com/world/middle-east/hezbollah-stages-longest-sit-in-yet-outside-beirut-airport-disrupting-travelers-2026-12-26","summary":"","digestN":80,"opinion":false,"featured":false},{"n":81,"source":"CBC","section":"CBC","author":"","headline":"Rogers warns customer data may have been accessed in cybersecurity incident","url":"https://www.cbc.ca/news/canada/rogers-data-cybersecurity-9.7474997","summary":"","digestN":81,"opinion":false,"featured":false},{"n":82,"source":"CBC","section":"CBC","author":"","headline":"Canadians claimed $460M in EV rebates through November, but EV sales still lag","url":"https://www.cbc.ca/news/politics/canadians-claim-ev-rebates-november-9.7474995","summary":"","digestN":82,"opinion":false,"featured":false},{"n":83,"source":"CBC","section":"CBC","author":"","headline":"Israeli police report 'severe violence' in clashes with pro-Netanyahu protesters","url":"https://www.cbc.ca/news/world/police-protesters-israel-9.7475171","summary":"","digestN":83,"opinion":false,"featured":false},{"n":84,"source":"CBC","section":"CBC","author":"","headline":"Iraq puts nationwide security forces on highest alert after militia threat","url":"https://www.cbc.ca/news/world/iraq-hezbollah-threat-us-embassy-9.7475004","summary":"","digestN":84,"opinion":false,"featured":false},{"n":85,"source":"CBC","section":"CBC","author":"","headline":"Kyiv hit by Russia after truce ends, Finland probes suspected Russian airspace breach","url":"https://www.cbc.ca/news/world/russia-strikes-ukraine-finland-airspace-9.7474971","summary":"","digestN":85,"opinion":false,"featured":false},{"n":86,"source":"CBC","section":"CBC","author":"","headline":"Israeli strikes kill 8 in Gaza, Palestinian Civil Defence says","url":"https://www.cbc.ca/news/world/israeli-strikes-gaza-9.7475012","summary":"","digestN":86,"opinion":false,"featured":false},{"n":87,"source":"CBC","section":"CBC","author":"","headline":"Canadian Army testing use of robot dogs for bomb disposal","url":"https://www.cbc.ca/news/politics/canadian-armed-forces-boston-dynamics-robot-dog-9.7465960","summary":"","digestN":87,"opinion":false,"featured":false},{"n":88,"source":"CBC","section":"CBC","author":"","headline":"Crowd crush kills at least 20 in northern Nigeria, governor says","url":"https://www.cbc.ca/news/world/nigeria-crowd-crush-christmas-9.7475037","summary":"","digestN":88,"opinion":false,"featured":false},{"n":89,"source":"BBC","section":"BBC","author":"","headline":"Hezbollah's top military commander killed in Israeli air strike","url":"https://www.bbc.com/news/articles/cw5yy4l24873o","summary":"","digestN":89,"opinion":false,"featured":false},{"n":90,"source":"BBC","section":"BBC","author":"","headline":"Two women killed by intercepted Houthi missile debris in Riyadh, officials say","url":"https://www.bbc.com/news/articles/cmrllk3glgp1o","summary":"","digestN":90,"opinion":false,"featured":false},{"n":91,"source":"BBC","section":"BBC","author":"","headline":"US ambassador says Cuba's regime is 'shaky' as military activity draws attention","url":"https://www.bbc.com/news/articles/cmn44xd9ndxzo","summary":"","digestN":91,"opinion":false,"featured":false},{"n":92,"source":"BBC","section":"BBC","author":"","headline":"Finland accuses Russia of new airspace violation, days after shooting down suspected missile","url":"https://www.bbc.com/news/articles/cmq55l7xl5qpo","summary":"","digestN":92,"opinion":false,"featured":false},{"n":93,"source":"BBC","section":"BBC","author":"","headline":"Scores injured as pro-Netanyahu protesters clash with Israeli police","url":"https://www.bbc.com/news/articles/c50mmvep8xwzo","summary":"","digestN":93,"opinion":false,"featured":false},{"n":94,"source":"BBC","section":"BBC","author":"","headline":"Beirut flights to resume after street protests stopped air travel","url":"https://www.bbc.com/news/articles/c6y44ped40gzo","summary":"","digestN":94,"opinion":false,"featured":false},{"n":95,"source":"BBC","section":"BBC","author":"","headline":"Korean food is having a global moment - but is struggling at home","url":"https://www.bbc.com/news/articles/ck987736p3v4o","summary":"","digestN":95,"opinion":false,"featured":false},{"n":96,"source":"BBC","section":"BBC","author":"","headline":"England faces more water restrictions this summer unless heavy rain falls","url":"https://www.bbc.com/news/articles/cmwyy8yg24pxo","summary":"","digestN":96,"opinion":false,"featured":false},{"n":97,"source":"BBC","section":"BBC","author":"","headline":"Rail passengers urged not to travel as 'extremely busy' services expected","url":"https://www.bbc.com/news/articles/c3qjjvvqk0zqo","summary":"","digestN":97,"opinion":false,"featured":false}]};
+    const $ = (id) => document.getElementById(id);
+    const state = { stories: [], i: 0, selected: new Set() };
+
+    // --- localStorage persistence (keyed by digest day; soft-fail if blocked) ---
+    const PERSIST_PREFIX = 'digest-deck:';
+    function persistKey(date) {
+      const d = String(date || '').trim();
+      return d ? (PERSIST_PREFIX + d) : '';
+    }
+    function digestDayDate() {
+      if (typeof INLINE_DATA !== 'undefined' && INLINE_DATA && INLINE_DATA.date) return String(INLINE_DATA.date);
+      const m = (location.pathname || '').match(/\/d\/(\d{4}-\d{2}-\d{2})\//);
+      return m ? m[1] : '';
+    }
+    function loadPersistedState(date) {
+      const key = persistKey(date);
+      if (!key) return null;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return (data && typeof data === 'object') ? data : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    function savePersistedState() {
+      const date = digestDayDate();
+      const key = persistKey(date);
+      if (!key) return;
+      try {
+        const s = (typeof current === 'function') ? current() : null;
+        const payload = {
+          selected: [...state.selected].map(Number).filter(Number.isFinite),
+          i: state.i,
+          n: (s && s.n != null) ? s.n : null,
+          digestN: (s && s.digestN != null) ? s.digestN : null,
+        };
+        localStorage.setItem(key, JSON.stringify(payload));
+      } catch (_) {
+        // private mode / quota — deck still works without persistence
+      }
+    }
+    function restorePersistedState() {
+      const date = digestDayDate();
+      if (!date) return;
+      const data = loadPersistedState(date);
+      if (!data) return;
+      try {
+        const valid = new Set(state.stories.map(s => s.n));
+        const nums = Array.isArray(data.selected) ? data.selected : [];
+        state.selected = new Set(nums.map(Number).filter(n => valid.has(n)));
+      } catch (_) {}
+      // URL jump (#N / ?n=) wins over saved card position
+      if (typeof parseJumpTarget === 'function' && parseJumpTarget()) return;
+      let idx = -1;
+      if (data.digestN != null && typeof indexForNumber === 'function') idx = indexForNumber(data.digestN);
+      if (idx < 0 && data.n != null) idx = state.stories.findIndex(s => s.n === data.n);
+      if (idx < 0 && Number.isFinite(Number(data.i))) {
+        idx = Math.max(0, Math.min(state.stories.length - 1, Number(data.i)));
+      }
+      if (idx >= 0) state.i = idx;
+    }
+    window.addEventListener('pagehide', () => { try { savePersistedState(); } catch (_) {} });
+
+    const card = $('card');
+    const stage = $('stage');
+    const toastEl = $('toast');
+
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function current() {
+      return state.stories[state.i] || null;
+    }
+
+    function renderSelected() {
+      const nums = [...state.selected].map(n => {
+        const st = state.stories.find(x => x.n === n);
+        return (st && st.digestN != null) ? st.digestN : n;
+      }).sort((a,b)=>a-b);
+      $('btnCopy').textContent = nums.length
+        ? `Copy brief list (${nums.length})`
+        : 'Copy brief list';
+      $('selectedList').textContent = nums.length
+        ? `Selected: ${nums.join(', ')} — paste into News Headlines chat for detailed briefs.`
+        : 'No stories selected for briefing yet.';
+      const clearBtn = $('btnClear');
+      if (clearBtn) clearBtn.disabled = !nums.length;
+      if (typeof syncTitlesSelection === 'function') syncTitlesSelection();
+      const brief = card.querySelector('[data-brief]');
+      const s = current();
+      if (brief && s) {
+        const on = state.selected.has(s.n);
+        brief.classList.toggle('on', on);
+        brief.textContent = on ? 'Selected ✓' : 'Brief me';
+      }
+      const pillHost = card.querySelector('[data-meta]');
+      if (pillHost && s) {
+        const existing = pillHost.querySelector('.pill.selected');
+        const on = state.selected.has(s.n);
+        if (on && !existing) {
+          const p = document.createElement('span');
+          p.className = 'pill selected';
+          p.textContent = 'For brief';
+          pillHost.appendChild(p);
+        } else if (!on && existing) existing.remove();
+      }
+    }
+
+    function updateChrome() {
+      if (typeof syncSectionSelect === 'function') syncSectionSelect();
+      const total = state.stories.length || 1;
+      const i = state.i;
+      $('progressFill').style.width = (((i + 1) / total) * 100) + '%';
+      $('progressLabel').textContent = `${i + 1} / ${total}`;
+      const s = current();
+      const jump = $('jumpN');
+      if (jump && document.activeElement !== jump) {
+        const num = s && s.digestN != null ? s.digestN : (s ? s.n : '');
+        jump.value = num === '' ? '' : String(num);
+        jump.max = String(total);
+      }
+      if (s) {
+        document.title = `${s.source}: ${s.headline} · Headlines`;
+        const hashNum = s.digestN != null ? s.digestN : s.n;
+        const want = '#' + hashNum;
+        if (location.hash !== want) {
+          history.replaceState(null, '', want);
+        }
+      }
+      renderSelected();
+      if (typeof savePersistedState === 'function') savePersistedState();
+    }
+
+    function paintCard() {
+      const s = current();
+      card.innerHTML = '';
+      if (!s) return;
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      const srcBlock = document.createElement('div');
+      srcBlock.className = 'source-block';
+      const source = document.createElement('h2');
+      source.className = 'source';
+      source.textContent = s.source || 'Source';
+      srcBlock.appendChild(source);
+      const isGlobe = /globe/i.test(String(s.source || ''));
+      // Non-Globe: keep author under source when present. Globe authors render in the opinion-tab meta row.
+      if (s.author && !isGlobe) {
+        // Section label removed from cards (see top-bar section dropdown); author only.
+        const row = document.createElement('div');
+        row.className = 'section-row';
+        const au = document.createElement('div');
+        au.className = 'author';
+        au.textContent = s.author;
+        row.appendChild(au);
+        srcBlock.appendChild(row);
+      }
+      top.appendChild(srcBlock);
+      const dig = document.createElement('div');
+      dig.className = 'digest';
+      dig.textContent = s.digestN != null ? `Digest #${s.digestN}` : `#${s.n}`;
+      top.appendChild(dig);
+      card.appendChild(top);
+
+      const h = document.createElement('h1');
+      h.className = 'headline';
+      h.textContent = s.headline;
+      card.appendChild(h);
+
+      const sum = document.createElement('p');
+      sum.className = 'summary';
+      sum.textContent = s.summary || 'Open the story, or tap Brief me and copy the list back into chat.';
+      card.appendChild(sum);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.dataset.meta = '1';
+      if (s.opinion) {
+        const p = document.createElement('span');
+        p.className = 'pill opinion';
+        p.textContent = 'Opinion';
+        meta.appendChild(p);
+      }
+      // Globe synopsis cards: author sits in the opinion-tab area (beside Opinion, or in that spot if not opinion).
+      if (isGlobe && s.author) {
+        const p = document.createElement('span');
+        p.className = 'pill author-pill';
+        p.textContent = s.author;
+        meta.appendChild(p);
+      }
+      if (s.featured) {
+        const p = document.createElement('span');
+        p.className = 'pill featured';
+        p.textContent = s.featured;
+        meta.appendChild(p);
+      }
+      card.appendChild(meta);
+
+      const open = document.createElement('a');
+      open.className = 'open';
+      open.href = s.url;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.textContent = 'Open article →';
+      open.addEventListener('click', (e) => openExternal(s.url, e));
+      card.appendChild(open);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const skip = document.createElement('button');
+      skip.type = 'button';
+      skip.textContent = 'Skip';
+      skip.addEventListener('click', () => go(1));
+      const brief = document.createElement('button');
+      brief.type = 'button';
+      brief.className = 'good';
+      brief.dataset.brief = '1';
+      brief.textContent = 'Brief me';
+      brief.addEventListener('click', () => toggleBrief(s.n));
+      actions.appendChild(skip);
+      actions.appendChild(brief);
+      card.appendChild(actions);
+
+      card.style.transform = 'translateX(0)';
+      card.style.opacity = '1';
+      updateChrome();
+    }
+
+
+    // Publisher apps (esp. Globe) claim https links via App Links / Universal Links
+    // and then fail to load. Prefer the browser the user already has signed-in.
+    function openExternal(url, e) {
+      if (e) e.preventDefault();
+      if (!url) return;
+      const ua = navigator.userAgent || '';
+      if (/Android/i.test(ua)) {
+        try {
+          const u = new URL(url);
+          const intentUrl =
+            'intent://' + u.host + u.pathname + u.search + u.hash +
+            '#Intent;scheme=https;package=com.android.chrome;' +
+            'S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+          window.location.href = intentUrl;
+          return;
+        } catch (_) {}
+      }
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        window.open(siteUrl('open.html?u=') + encodeURIComponent(url), '_blank', 'noopener,noreferrer');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function go(delta) {
+      if (!state.stories.length) return;
+      const next = Math.max(0, Math.min(state.stories.length - 1, state.i + delta));
+      if (next === state.i) {
+        // bounce
+        card.style.transform = `translateX(${delta < 0 ? 12 : -12}px)`;
+        setTimeout(() => { card.style.transform = 'translateX(0)'; }, 120);
+        return;
+      }
+      const dir = next > state.i ? -1 : 1;
+      card.style.transform = `translateX(${dir * 28}px)`;
+      card.style.opacity = '0.35';
+      setTimeout(() => {
+        state.i = next;
+        paintCard();
+      }, 120);
+    }
+
+    function indexForNumber(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n) || n < 1) return -1;
+      let idx = state.stories.findIndex(s => s.digestN === n);
+      if (idx < 0) idx = state.stories.findIndex(s => s.n === n);
+      return idx;
+    }
+
+    function goToNumber(num, { silent } = {}) {
+      const idx = indexForNumber(num);
+      if (idx < 0) {
+        if (!silent) toast(`No story #${num}`);
+        return false;
+      }
+      if (idx === state.i) {
+        paintCard();
+        return true;
+      }
+      card.style.transform = 'translateX(0)';
+      card.style.opacity = '0.35';
+      setTimeout(() => {
+        state.i = idx;
+        paintCard();
+      }, 80);
+      return true;
+    }
+
+    function parseJumpTarget() {
+      const params = new URLSearchParams(location.search);
+      const q = params.get('n') || params.get('story') || params.get('go');
+      if (q) return q;
+      const h = (location.hash || '').replace(/^#/, '').trim();
+      if (/^\d+$/.test(h)) return h;
+      const m = h.match(/^(?:n|story|go)=(\d+)$/i);
+      return m ? m[1] : null;
+    }
+
+    function toggleBrief(n) {
+      if (state.selected.has(n)) state.selected.delete(n);
+      else state.selected.add(n);
+      const st = state.stories.find(x => x.n === n);
+      const label = (st && st.digestN != null) ? st.digestN : n;
+      toast(state.selected.has(n) ? `Added #${label}` : `Removed #${label}`);
+      renderSelected();
+      if (typeof savePersistedState === 'function') savePersistedState();
+    }
+
+    async function copyList() {
+      const nums = [...state.selected].map(n => {
+        const st = state.stories.find(x => x.n === n);
+        return (st && st.digestN != null) ? st.digestN : n;
+      }).sort((a,b)=>a-b);
+      if (!nums.length) {
+        toast('Select at least one story first');
+        return;
+      }
+      const text = nums.join(', ');
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`Copied: ${text}`);
+      } catch {
+        prompt('Copy these numbers into News Headlines chat:', text);
+      }
+    }
+
+    function clearBriefList() {
+      if (!state.selected.size) {
+        toast('Nothing selected');
+        return;
+      }
+      const n = state.selected.size;
+      if (!confirm(`Clear ${n} selected ${n === 1 ? 'story' : 'stories'}? This can't be undone.`)) {
+        return;
+      }
+      state.selected = new Set();
+      renderSelected();
+      if (typeof savePersistedState === 'function') savePersistedState();
+      toast('Cleared brief list');
+    }
+
+    $('btnNext').onclick = () => go(1);
+    $('btnPrev').onclick = () => go(-1);
+    $('btnCopy').onclick = copyList;
+    if ($('btnClear')) $('btnClear').onclick = clearBriefList;
+    $('jumpForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = $('jumpN').value.trim();
+      if (!v) return;
+      goToNumber(v);
+      $('jumpN').blur();
+    });
+    $('progressLabel').addEventListener('click', () => {
+      const el = $('jumpN');
+      el.focus();
+      el.select();
+    });
+
+    window.addEventListener('hashchange', () => {
+      const t = parseJumpTarget();
+      if (t) goToNumber(t, { silent: true });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowRight' || e.key === 'j') go(1);
+      if (e.key === 'ArrowLeft' || e.key === 'k') go(-1);
+      if (e.key === 'g' && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        const el = $('jumpN');
+        el.focus();
+        el.select();
+      }
+      if (e.key === ' ' || e.key === 'b') {
+        e.preventDefault();
+        const s = current();
+        if (s) toggleBrief(s.n);
+      }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) copyList();
+    });
+
+    // Pointer swipe on the stage (works for touch + mouse).
+    // Left = next, right = previous. Use the dominant peak travel of the
+    // gesture (not the release point) with a moderate equal threshold so
+    // both directions actually commit.
+    // When the summary is long enough to scroll, touch-action:pan-y keeps
+    // vertical scrolling, and once the gesture locks to horizontal we freeze
+    // that scroll so the deck swipe can take over.
+    let drag = null;
+    const SWIPE_MIN = 48;
+    function summaryEl() {
+      return card.querySelector('.summary');
+    }
+    function freezeSummaryScroll(freeze) {
+      const sum = summaryEl();
+      if (!sum) return;
+      if (freeze) {
+        if (sum.dataset.scrollFrozen === '1') return;
+        sum.dataset.scrollFrozen = '1';
+        sum.dataset.prevOverflowY = sum.style.overflowY || '';
+        sum.dataset.prevTouchAction = sum.style.touchAction || '';
+        sum.style.overflowY = 'hidden';
+        sum.style.touchAction = 'none';
+      } else if (sum.dataset.scrollFrozen === '1') {
+        sum.style.overflowY = sum.dataset.prevOverflowY || '';
+        sum.style.touchAction = sum.dataset.prevTouchAction || '';
+        delete sum.dataset.scrollFrozen;
+        delete sum.dataset.prevOverflowY;
+        delete sum.dataset.prevTouchAction;
+      }
+    }
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, a, input, form')) return;
+      drag = {
+        id: e.pointerId, x: e.clientX, y: e.clientY,
+        moved: false, axis: null, maxRight: 0, maxLeft: 0
+      };
+      card.classList.add('dragging');
+      try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    }, true);
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (dx > drag.maxRight) drag.maxRight = dx;
+      if (-dx > drag.maxLeft) drag.maxLeft = -dx;
+      if (!drag.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        if (drag.axis === 'x') freezeSummaryScroll(true);
+      }
+      if (drag.axis !== 'x') return;
+      drag.moved = true;
+      e.preventDefault();
+      card.style.transform = `translateX(${dx}px)`;
+      card.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 280));
+    }, { passive: false, capture: true });
+    function endDrag(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const maxR = drag.maxRight;
+      const maxL = drag.maxLeft;
+      const moved = drag.moved;
+      drag = null;
+      freezeSummaryScroll(false);
+      card.classList.remove('dragging');
+      if (!moved) {
+        card.style.transform = 'translateX(0)';
+        card.style.opacity = '1';
+        return;
+      }
+      // Dominant direction by peak distance; same threshold both ways.
+      if (maxR >= SWIPE_MIN && maxR >= maxL) {
+        go(-1); // right → previous
+        return;
+      }
+      if (maxL >= SWIPE_MIN && maxL > maxR) {
+        go(1); // left → next
+        return;
+      }
+      card.style.transform = 'translateX(0)';
+      card.style.opacity = '1';
+    }
+    stage.addEventListener('pointerup', endDrag, true);
+    stage.addEventListener('pointercancel', endDrag, true);
+    // iOS: native scroll on .summary can ignore pointer preventDefault unless
+    // touchmove is non-passive once the gesture is locked horizontal.
+    stage.addEventListener('touchmove', (e) => {
+      if (!drag || drag.axis !== 'x') return;
+      e.preventDefault();
+    }, { passive: false, capture: true });
+
+
+    function boot(data) {
+      if (!data || !data.stories || !data.stories.length) throw new Error('empty stories');
+      state.stories = data.stories;
+      state.i = 0;
+      state.selected = new Set();
+      if (typeof restorePersistedState === 'function') restorePersistedState();
+      if (data.date) $('brand').textContent = 'Headlines deck · ' + String(data.date).replace(/^\d{4}-(\d{2})-(\d{2})$/, (_,m,d) => {
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return months[Number(m)-1] + ' ' + Number(d);
+      });
+      if (data.title) $('hint').textContent = data.title + ' · swipe or Go #';
+      if (data.note) $('selectedList').textContent = data.note;
+      const jumpTarget = parseJumpTarget();
+      if (jumpTarget) {
+        const idx = indexForNumber(jumpTarget);
+        if (idx >= 0) state.i = idx;
+      }
+      paintCard();
+    }
+
+
+    // --- Day switcher: base-relative (works at / on Netlify and /<repo>/ on GitHub Pages) ---
+    // siteBase(): site root path ending in '/', derived from location (strips /d/YYYY-MM-DD/...).
+    function siteBase() {
+      let p = location.pathname || '/';
+      const m = p.match(/^(.*\/)d\/\d{4}-\d{2}-\d{2}(\/.*)?$/);
+      if (m) return m[1];
+      return p.replace(/[^\/]*$/, '') || '/';
+    }
+    function siteUrl(rel) {
+      return siteBase() + String(rel || '').replace(/^\.?\//, '');
+    }
+
+    function formatDayLabel(iso, isLatest) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso || '';
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const short = months[Number(m[2]) - 1] + ' ' + Number(m[3]);
+      return isLatest ? ('Today · ' + short) : short;
+    }
+
+    function detectCurrentDayDate() {
+      if (INLINE_DATA && INLINE_DATA.date) return String(INLINE_DATA.date);
+      const m = location.pathname.match(/\/d\/(\d{4}-\d{2}-\d{2})\//);
+      return m ? m[1] : '';
+    }
+
+    async function initDaySwitcher() {
+      const sel = document.getElementById('daySelect');
+      if (!sel) return;
+      let days = [];
+      try {
+        const res = await fetch(siteUrl('days.json'), { cache: 'no-store' });
+        if (res.ok) days = await res.json();
+      } catch (_) {}
+      if (!Array.isArray(days) || !days.length) {
+        const d = detectCurrentDayDate();
+        if (d) {
+          days = [{ date: d, label: formatDayLabel(d, true), path: './', latest: true }];
+        } else {
+          sel.closest('.day-row')?.setAttribute('hidden', '');
+          return;
+        }
+      }
+      const current = detectCurrentDayDate();
+      sel.innerHTML = '';
+      days.forEach((entry, i) => {
+        const opt = document.createElement('option');
+        const isLatest = !!(entry.latest || i === 0);
+        // days.json paths are relative to the site base ('./' or 'd/DATE/'); legacy '/'-rooted ones also OK.
+        opt.value = siteUrl(entry.path || (isLatest ? './' : ('d/' + entry.date + '/')));
+        opt.textContent = entry.label || formatDayLabel(entry.date, isLatest);
+        opt.dataset.date = entry.date || '';
+        if (entry.date && entry.date === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      if (![...sel.options].some(o => o.selected) && sel.options.length) {
+        sel.options[0].selected = true;
+      }
+      sel.addEventListener('change', () => {
+        if (typeof savePersistedState === 'function') savePersistedState();
+        const path = sel.value || siteBase();
+        // Navigate to day's index; drop hash so jump deep-links don't carry over.
+        location.href = path;
+      });
+    }
+    initDaySwitcher();
+
+
+    // --- Section switcher: options built from the stories (contiguous source/section runs, digest order).
+    // Stories carrying a navGroup (e.g. the pinned "Coverage & consumer health" block) form ONE group
+    // regardless of source, labelled navLabel || NAV_LABELS[navGroup] || navGroup. Days without navGroup
+    // keep the plain source/section runs.
+    // Choosing a section jumps to that section's first story via goToNumber() (same as Go box / #N).
+    // "Titles" is always the last option: a compact, scrollable headline list of every story that day.
+    const SECTION_SHORT = { 'The Globe and Mail': 'Globe', 'The Wall Street Journal': 'WSJ', 'Financial Times': 'FT' };
+    const NAV_LABELS = { 'Coverage & consumer health': 'Coverage & consumer' };
+    const TITLES_VALUE = 'titles';
+    const HINT_CARDS = 'Swipe \u2190 / \u2192 \u00b7 Go # \u00b7 Brief me \u00b7 Copy list \u00b7 Clear';
+    const HINT_TITLES = 'Tap a headline to select \u00b7 Open to read the article \u00b7 Copy list \u00b7 Clear';
+    const sectionNav = { built: false, groups: [], byIndex: [], titlesMode: false, _titlesHooks: false };
+    function navGroupOf(s) { return String((s && s.navGroup) || '').trim(); }
+    function navLabelFor(s) {
+      const g = navGroupOf(s);
+      return String((s && s.navLabel) || '').trim() || NAV_LABELS[g] || g;
+    }
+    function sectionLabelFor(s) {
+      const sec = String((s && s.section) || '').trim();
+      const src = String((s && s.source) || '').trim();
+      const short = SECTION_SHORT[src] || src;
+      if (!sec) return short || 'Other';
+      if (!short) return sec;
+      const low = sec.toLowerCase();
+      if (low.includes(short.toLowerCase()) || low.includes(src.toLowerCase())) return sec;
+      return short + ' \u2014 ' + sec;
+    }
+    function sourceBadgeFor(s) {
+      const src = String((s && s.source) || '').trim();
+      return SECTION_SHORT[src] || src || '';
+    }
+    function storyNumber(s, i) {
+      if (s && s.digestN != null) return s.digestN;
+      if (s && s.n != null) return s.n;
+      return i + 1;
+    }
+    function ensureTitlesPane() {
+      let pane = document.getElementById('titlesPane');
+      if (pane) return pane;
+      pane = document.createElement('div');
+      pane.id = 'titlesPane';
+      pane.className = 'titles-pane';
+      pane.setAttribute('hidden', '');
+      pane.setAttribute('aria-label', 'Headline titles');
+      const stageEl = document.getElementById('stage');
+      if (stageEl && stageEl.parentNode) stageEl.parentNode.insertBefore(pane, stageEl.nextSibling);
+      else document.querySelector('.app')?.appendChild(pane);
+      return pane;
+    }
+    function titleRowFor(s, i) {
+      const n = s && s.n;
+      const num = storyNumber(s, i);
+      const row = document.createElement('div');
+      row.className = 'titles-row';
+      row.dataset.n = String(n);
+      row.setAttribute('role', 'checkbox');
+      row.setAttribute('tabindex', '0');
+      row.setAttribute('aria-checked', 'false');
+      const mark = document.createElement('span');
+      mark.className = 'titles-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      const numEl = document.createElement('span');
+      numEl.className = 'titles-num';
+      numEl.textContent = '#' + num;
+      const head = document.createElement('span');
+      head.className = 'titles-headline';
+      head.textContent = (s && s.headline) || '';
+      const badge = document.createElement('span');
+      badge.className = 'titles-badge';
+      const badgeBits = [];
+      const src = sourceBadgeFor(s);
+      if (src) badgeBits.push(src);
+      if (s && s.opinion) badgeBits.push('Op');
+      badge.textContent = badgeBits.join(' \u00b7 ');
+      if (!badge.textContent) badge.hidden = true;
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'titles-open';
+      open.setAttribute('aria-label', 'Open article in a new tab');
+      open.title = 'Open article';
+      open.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.2 3h6.8v6.8h-1.6V5.73L4.53 12.6l-1.13-1.13 6.87-6.87H6.2V3z"/></svg>';
+      open.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (s && s.url) openExternal(s.url, e);
+        else toast('No link for this story');
+      });
+      row.appendChild(mark);
+      row.appendChild(numEl);
+      row.appendChild(head);
+      row.appendChild(badge);
+      row.appendChild(open);
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.titles-open')) return;
+        toggleBrief(n);
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.target.closest('.titles-open')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleBrief(n);
+        }
+      });
+      return row;
+    }
+    function renderTitlesList() {
+      const pane = ensureTitlesPane();
+      pane.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      const groups = sectionNav.groups || [];
+      groups.forEach((g, gi) => {
+        const h = document.createElement('div');
+        h.className = 'titles-h';
+        h.textContent = g.label || 'Section';
+        frag.appendChild(h);
+        const end = groups[gi + 1] ? groups[gi + 1].start : state.stories.length;
+        for (let i = g.start; i < end; i++) frag.appendChild(titleRowFor(state.stories[i], i));
+      });
+      pane.appendChild(frag);
+      syncTitlesSelection();
+      pane.scrollTop = 0;
+    }
+    function syncTitlesSelection() {
+      const pane = document.getElementById('titlesPane');
+      if (pane && !pane.hidden) {
+        pane.querySelectorAll('.titles-row').forEach((row) => {
+          const on = state.selected.has(Number(row.dataset.n));
+          row.classList.toggle('is-selected', on);
+          row.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+      if (sectionNav.titlesMode) updateTitlesChrome();
+    }
+    function updateTitlesChrome() {
+      if (!sectionNav.titlesMode) return;
+      const total = state.stories.length;
+      const nSel = state.selected.size;
+      const fill = $('progressFill');
+      const lab = $('progressLabel');
+      if (fill) fill.style.width = '100%';
+      if (lab) lab.textContent = nSel ? ('Titles \u00b7 ' + total + ' \u00b7 ' + nSel + ' selected') : ('Titles \u00b7 ' + total);
+      document.title = 'Titles \u00b7 Headlines';
+      const hint = $('hint');
+      if (hint) hint.textContent = HINT_TITLES;
+    }
+    function enterTitlesView() {
+      sectionNav.titlesMode = true;
+      const sel = document.getElementById('sectionSelect');
+      if (sel) sel.value = TITLES_VALUE;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.setAttribute('hidden', '');
+      const pane = ensureTitlesPane();
+      pane.removeAttribute('hidden');
+      document.body.classList.add('titles-mode');
+      renderTitlesList();
+      updateTitlesChrome();
+    }
+    function exitTitlesView() {
+      if (!sectionNav.titlesMode) return;
+      sectionNav.titlesMode = false;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.removeAttribute('hidden');
+      const pane = document.getElementById('titlesPane');
+      if (pane) pane.setAttribute('hidden', '');
+      document.body.classList.remove('titles-mode');
+      const hint = $('hint');
+      if (hint) hint.textContent = HINT_CARDS;
+    }
+    function hookTitlesIntoDeck() {
+      if (sectionNav._titlesHooks) return;
+      sectionNav._titlesHooks = true;
+      if (typeof updateChrome === 'function') {
+        const _updateChrome = updateChrome;
+        updateChrome = function() {
+          if (sectionNav.titlesMode) {
+            if (typeof syncSectionSelect === 'function') syncSectionSelect();
+            renderSelected();
+            if (typeof savePersistedState === 'function') savePersistedState();
+            updateTitlesChrome();
+            return;
+          }
+          return _updateChrome.apply(this, arguments);
+        };
+      }
+      if (typeof go === 'function') {
+        const _go = go;
+        go = function(delta) {
+          if (sectionNav.titlesMode) return;
+          return _go.apply(this, arguments);
+        };
+      }
+      if (typeof goToNumber === 'function') {
+        const _goToNumber = goToNumber;
+        goToNumber = function(num, opts) {
+          if (sectionNav.titlesMode) exitTitlesView();
+          return _goToNumber.call(this, num, opts);
+        };
+      }
+    }
+    function buildSectionSelect() {
+      const sel = document.getElementById('sectionSelect');
+      if (!sel || !state.stories.length) return false;
+      hookTitlesIntoDeck();
+      const groups = [];
+      const byIndex = [];
+      let prevKey = null;
+      state.stories.forEach((s, i) => {
+        const nav = navGroupOf(s);
+        const key = nav ? ('\u0002nav\u0001' + nav)
+          : (String((s && s.source) || '') + '\u0001' + String((s && s.section) || ''));
+        if (key !== prevKey) {
+          groups.push({ label: nav ? navLabelFor(s) : sectionLabelFor(s), start: i, first: storyNumber(s, i), last: storyNumber(s, i) });
+          prevKey = key;
+        }
+        const g = groups[groups.length - 1];
+        g.last = storyNumber(s, i);
+        byIndex.push(groups.length - 1);
+      });
+      sel.innerHTML = '';
+      groups.forEach((g, gi) => {
+        const opt = document.createElement('option');
+        opt.value = String(gi);
+        opt.textContent = g.label + ' (' + (g.first === g.last ? g.first : (g.first + '\u2013' + g.last)) + ')';
+        sel.appendChild(opt);
+      });
+      const titlesOpt = document.createElement('option');
+      titlesOpt.value = TITLES_VALUE;
+      titlesOpt.textContent = 'Titles';
+      sel.appendChild(titlesOpt);
+      sectionNav.groups = groups;
+      sectionNav.byIndex = byIndex;
+      sectionNav.built = true;
+      const bar = sel.closest('.section-bar');
+      if (bar) bar.removeAttribute('hidden');
+      sel.addEventListener('change', () => {
+        const val = sel.value;
+        sel.blur();
+        if (val === TITLES_VALUE) {
+          enterTitlesView();
+          return;
+        }
+        if (sectionNav.titlesMode) exitTitlesView();
+        const g = sectionNav.groups[Number(val)];
+        if (!g) return;
+        if (!goToNumber(g.first, { silent: true })) {
+          // Fallback: index-in-place if the number lookup fails
+          state.i = g.start;
+          paintCard();
+        }
+      });
+      // Keep arrow / letter keys inside the select from also driving the deck shortcuts.
+      sel.addEventListener('keydown', (e) => e.stopPropagation());
+      return true;
+    }
+    function syncSectionSelect() {
+      if (!sectionNav.built && !buildSectionSelect()) return;
+      const sel = document.getElementById('sectionSelect');
+      if (!sel) return;
+      if (sectionNav.titlesMode) {
+        if (sel.value !== TITLES_VALUE) sel.value = TITLES_VALUE;
+        return;
+      }
+      const gi = sectionNav.byIndex[state.i];
+      if (gi != null && sel.value !== String(gi)) sel.value = String(gi);
+    }
+
+
+
+    // --- Briefs view (added 2026-12-14): "Briefs" option after "Titles" in the Section dropdown. ---
+    // Shows the detailed briefs YEM requested, loaded from <site root>/briefs.json (kept across days,
+    // not tied to the 3-day story archive). Grouped by digest date, newest first, with a date filter
+    // (defaults to the latest date that has briefs; "All dates" shows every date).
+    const BRIEFS_VALUE = 'briefs';
+    const HINT_BRIEFS = 'Briefs by digest date \u00b7 Tap a title to open the article';
+    const briefsNav = { mode: false, data: null, loading: null, date: null, hooks: false };
+
+    function briefsSiteUrl(rel) {
+      if (typeof siteUrl === 'function') return siteUrl(rel);
+      return String(rel || '');
+    }
+    function briefsDateLabel(iso) {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return iso || '';
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      let wd = '';
+      try {
+        wd = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ';
+      } catch (_) {}
+      return wd + months[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1];
+    }
+    function briefsDates() {
+      const set = new Set();
+      (briefsNav.data || []).forEach((b) => { if (b && b.date) set.add(String(b.date)); });
+      return [...set].sort().reverse();
+    }
+    function briefsInline(text, parent) {
+      // Minimal markdown: **bold** and [label](https://...) links; everything else as plain text.
+      const re = /\*\*([\s\S]+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+      let last = 0;
+      let m;
+      const s = String(text || '');
+      while ((m = re.exec(s))) {
+        if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
+        if (m[1] != null) {
+          const st = document.createElement('strong');
+          briefsInline(m[1], st);
+          parent.appendChild(st);
+        } else {
+          const a = document.createElement('a');
+          a.href = m[3];
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = m[2];
+          parent.appendChild(a);
+        }
+        last = m.index + m[0].length;
+      }
+      if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
+    }
+    function briefsBodyNodes(body) {
+      const frag = document.createDocumentFragment();
+      const lines = String(body || '').split('\n');
+      let para = [];
+      let list = null;
+      const flush = () => {
+        if (!para.length) return;
+        const p = document.createElement('p');
+        p.className = 'brief-body';
+        para.forEach((l, i) => {
+          if (i) p.appendChild(document.createElement('br'));
+          briefsInline(l, p);
+        });
+        frag.appendChild(p);
+        para = [];
+      };
+      lines.forEach((raw) => {
+        const l = raw.trim();
+        if (!l) { flush(); list = null; return; }
+        const bm = l.match(/^[-\u2022*]\s+(.*)$/);
+        if (bm && !/^\*\*/.test(l)) {
+          flush();
+          if (!list) { list = document.createElement('ul'); list.className = 'brief-list'; frag.appendChild(list); }
+          const li = document.createElement('li');
+          briefsInline(bm[1], li);
+          list.appendChild(li);
+          return;
+        }
+        list = null;
+        para.push(l);
+      });
+      flush();
+      return frag;
+    }
+    function briefCard(b) {
+      const card = document.createElement('article');
+      card.className = 'brief-card';
+      card.dataset.date = String(b.date || '');
+      card.dataset.number = String(b.number_label || b.number || '');
+      const h = document.createElement('h3');
+      h.className = 'brief-title';
+      const numLabel = String(b.number_label || b.number || '');
+      const dayPrefix = b.day_prefix ? (b.day_prefix + ' #') : '';
+      let text = dayPrefix + numLabel + '. ' + String(b.title || '');
+      if (b.source) text += ' (' + b.source + ')';
+      if (b.partial_flag) {
+        const w = document.createElement('span');
+        w.className = 'brief-warn';
+        w.title = 'Partial source';
+        w.textContent = '\u26a0\ufe0f ';
+        h.appendChild(w);
+      }
+      const links = Array.isArray(b.links) && b.links.length ? b.links : (b.url ? [b.url] : []);
+      if (links.length) {
+        const a = document.createElement('a');
+        a.href = links[0];
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'brief-link';
+        a.textContent = text;
+        h.appendChild(a);
+      } else {
+        h.textContent = (h.textContent || '') + text;
+      }
+      card.appendChild(h);
+      if (links.length > 1) {
+        const more = document.createElement('div');
+        more.className = 'brief-more-links';
+        links.slice(1).forEach((u, i) => {
+          const a = document.createElement('a');
+          a.href = u;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = 'link ' + (i + 2);
+          more.appendChild(a);
+        });
+        card.appendChild(more);
+      }
+      card.appendChild(briefsBodyNodes(b.body));
+      if (b.relevance) {
+        const r = document.createElement('p');
+        r.className = 'brief-relevance';
+        const lab = document.createElement('strong');
+        lab.textContent = 'Relevance: ';
+        r.appendChild(lab);
+        briefsInline(String(b.relevance).replace(/^Relevance:\s*/i, ''), r);
+        card.appendChild(r);
+      }
+      return card;
+    }
+    function ensureBriefsPane() {
+      let pane = document.getElementById('briefsPane');
+      if (pane) return pane;
+      pane = document.createElement('div');
+      pane.id = 'briefsPane';
+      pane.className = 'briefs-pane';
+      pane.setAttribute('hidden', '');
+      pane.setAttribute('aria-label', 'Detailed briefs');
+      const titles = document.getElementById('titlesPane');
+      const stageEl = document.getElementById('stage');
+      if (titles && titles.parentNode) titles.parentNode.insertBefore(pane, titles.nextSibling);
+      else if (stageEl && stageEl.parentNode) stageEl.parentNode.insertBefore(pane, stageEl.nextSibling);
+      else document.querySelector('.app')?.appendChild(pane);
+      return pane;
+    }
+    function renderBriefsPane() {
+      const pane = ensureBriefsPane();
+      pane.innerHTML = '';
+      if (!briefsNav.data) {
+        const msg = document.createElement('div');
+        msg.className = 'briefs-empty';
+        msg.textContent = briefsNav.error ? 'Could not load briefs. Pull to refresh or try again later.' : 'Loading briefs\u2026';
+        pane.appendChild(msg);
+        return;
+      }
+      const dates = briefsDates();
+      if (!dates.length) {
+        const msg = document.createElement('div');
+        msg.className = 'briefs-empty';
+        msg.textContent = 'No briefs published yet.';
+        pane.appendChild(msg);
+        return;
+      }
+      if (briefsNav.date !== 'all' && !dates.includes(briefsNav.date)) briefsNav.date = dates[0];
+      const bar = document.createElement('div');
+      bar.className = 'briefs-filter';
+      const lab = document.createElement('label');
+      lab.setAttribute('for', 'briefsDateSelect');
+      lab.textContent = 'Briefs date';
+      const sel = document.createElement('select');
+      sel.id = 'briefsDateSelect';
+      sel.setAttribute('aria-label', 'Filter briefs by digest date');
+      dates.forEach((d) => {
+        const o = document.createElement('option');
+        o.value = d;
+        const n = briefsNav.data.filter((b) => String(b.date) === d).length;
+        o.textContent = briefsDateLabel(d) + ' (' + n + ')';
+        sel.appendChild(o);
+      });
+      const all = document.createElement('option');
+      all.value = 'all';
+      all.textContent = 'All dates (' + briefsNav.data.length + ')';
+      sel.appendChild(all);
+      sel.value = briefsNav.date;
+      sel.addEventListener('change', () => {
+        briefsNav.date = sel.value;
+        sel.blur();
+        renderBriefsPane();
+        pane.scrollTop = 0;
+      });
+      sel.addEventListener('keydown', (e) => e.stopPropagation());
+      bar.appendChild(lab);
+      bar.appendChild(sel);
+      pane.appendChild(bar);
+
+      const show = briefsNav.date === 'all' ? dates : [briefsNav.date];
+      show.forEach((d) => {
+        const items = briefsNav.data.filter((b) => String(b.date) === d)
+          .slice().sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0));
+        const sec = document.createElement('section');
+        sec.className = 'briefs-group';
+        sec.dataset.date = d;
+        const gh = document.createElement('div');
+        gh.className = 'briefs-group-h';
+        gh.textContent = 'Digest ' + briefsDateLabel(d) + ' \u00b7 ' + items.length + (items.length === 1 ? ' brief' : ' briefs');
+        sec.appendChild(gh);
+        items.forEach((b) => sec.appendChild(briefCard(b)));
+        pane.appendChild(sec);
+      });
+      updateBriefsChrome();
+    }
+    function loadBriefsData(force) {
+      if (briefsNav.data && !force) return Promise.resolve(briefsNav.data);
+      if (briefsNav.loading && !force) return briefsNav.loading;
+      briefsNav.error = false;
+      briefsNav.loading = fetch(briefsSiteUrl('briefs.json'), { cache: 'no-store' })
+        .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then((json) => {
+          const arr = Array.isArray(json) ? json : (json && Array.isArray(json.briefs) ? json.briefs : []);
+          briefsNav.data = arr.filter((b) => b && b.date);
+          briefsNav.loading = null;
+          return briefsNav.data;
+        })
+        .catch(() => {
+          briefsNav.error = true;
+          briefsNav.loading = null;
+          briefsNav.data = null;
+          return null;
+        });
+      return briefsNav.loading;
+    }
+    function updateBriefsChrome() {
+      if (!briefsNav.mode) return;
+      const fill = $('progressFill');
+      const lab = $('progressLabel');
+      if (fill) fill.style.width = '100%';
+      const n = briefsNav.data ? briefsNav.data.length : 0;
+      if (lab) lab.textContent = briefsNav.data ? ('Briefs \u00b7 ' + n) : 'Briefs';
+      document.title = 'Briefs \u00b7 Headlines';
+      const hint = $('hint');
+      if (hint) hint.textContent = HINT_BRIEFS;
+    }
+    function enterBriefsView() {
+      if (typeof sectionNav !== 'undefined' && sectionNav.titlesMode && typeof exitTitlesView === 'function') exitTitlesView();
+      briefsNav.mode = true;
+      const sel = document.getElementById('sectionSelect');
+      if (sel) sel.value = BRIEFS_VALUE;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.setAttribute('hidden', '');
+      const pane = ensureBriefsPane();
+      pane.removeAttribute('hidden');
+      document.body.classList.add('briefs-mode');
+      renderBriefsPane();
+      updateBriefsChrome();
+      loadBriefsData(true).then(() => {
+        if (!briefsNav.mode) return;
+        renderBriefsPane();
+        updateBriefsChrome();
+      });
+    }
+    function exitBriefsView() {
+      if (!briefsNav.mode) return;
+      briefsNav.mode = false;
+      const stageEl = document.getElementById('stage');
+      if (stageEl) stageEl.removeAttribute('hidden');
+      const pane = document.getElementById('briefsPane');
+      if (pane) pane.setAttribute('hidden', '');
+      document.body.classList.remove('briefs-mode');
+      const hint = $('hint');
+      if (hint) hint.textContent = (typeof HINT_CARDS === 'string') ? HINT_CARDS : hint.textContent;
+      // The caller (dropdown change / goToNumber / Titles) repaints chrome afterwards. Do not call
+      // updateChrome() here: syncSectionSelect() would reset the dropdown to the card's section.
+    }
+    function addBriefsOption() {
+      const sel = document.getElementById('sectionSelect');
+      if (!sel) return;
+      if (![...sel.options].some((o) => o.value === BRIEFS_VALUE)) {
+        const opt = document.createElement('option');
+        opt.value = BRIEFS_VALUE;
+        opt.textContent = 'Briefs';
+        sel.appendChild(opt); // after "Titles", which stays second-to-last
+      }
+      if (briefsNav.mode && sel.value !== BRIEFS_VALUE) sel.value = BRIEFS_VALUE;
+    }
+    function hookBriefsIntoDeck() {
+      if (briefsNav.hooks) return;
+      briefsNav.hooks = true;
+      const sel = document.getElementById('sectionSelect');
+      if (sel) {
+        sel.addEventListener('change', () => {
+          if (sel.value === BRIEFS_VALUE) enterBriefsView();
+          else if (briefsNav.mode) exitBriefsView();
+        });
+      }
+      if (typeof buildSectionSelect === 'function') {
+        const _build = buildSectionSelect;
+        buildSectionSelect = function() {
+          const r = _build.apply(this, arguments);
+          addBriefsOption();
+          return r;
+        };
+      }
+      if (typeof syncSectionSelect === 'function') {
+        const _sync = syncSectionSelect;
+        syncSectionSelect = function() {
+          if (briefsNav.mode) {
+            addBriefsOption();
+            const s = document.getElementById('sectionSelect');
+            if (s && s.value !== BRIEFS_VALUE) s.value = BRIEFS_VALUE;
+            return;
+          }
+          return _sync.apply(this, arguments);
+        };
+      }
+      if (typeof updateChrome === 'function') {
+        const _uc = updateChrome;
+        updateChrome = function() {
+          if (briefsNav.mode) { updateBriefsChrome(); return; }
+          return _uc.apply(this, arguments);
+        };
+      }
+      if (typeof go === 'function') {
+        const _go = go;
+        go = function(delta) {
+          if (briefsNav.mode) return;
+          return _go.apply(this, arguments);
+        };
+      }
+      if (typeof goToNumber === 'function') {
+        const _gtn = goToNumber;
+        goToNumber = function(num, opts) {
+          if (briefsNav.mode) exitBriefsView();
+          return _gtn.call(this, num, opts);
+        };
+      }
+      if (typeof enterTitlesView === 'function') {
+        const _etv = enterTitlesView;
+        enterTitlesView = function() {
+          if (briefsNav.mode) exitBriefsView();
+          return _etv.apply(this, arguments);
+        };
+      }
+      // Don't let deck shortcuts (space/b = select story) fire while reading briefs.
+      window.addEventListener('keydown', (e) => {
+        if (!briefsNav.mode) return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+        if (e.key === ' ' || e.key === 'b' || e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'j' || e.key === 'k') {
+          e.stopImmediatePropagation();
+          if (e.key === ' ') e.preventDefault();
+        }
+      }, true);
+      addBriefsOption();
+      // Deep link: .../#briefs or .../#briefs-YYYY-MM-DD opens the Briefs view directly.
+      const h = (location.hash || '').replace(/^#/, '');
+      const hm = h.match(/^briefs(?:-(\d{4}-\d{2}-\d{2}))?$/);
+      if (hm) {
+        if (hm[1]) briefsNav.date = hm[1];
+        enterBriefsView();
+      }
+    }
+    hookBriefsIntoDeck();
+
+    try { boot(INLINE_DATA); }
+    catch (err) {
+      $('hint').textContent = String(err.message || err);
+    }
+  </script>
+</body>
+</html>
